@@ -55,25 +55,49 @@ function nav(){
 function conceptGrid(){return `<div class="grid3">${concepts.map(a=>act('concept:'+a.id,`${box(a.icon,a.tone)}<b>${a.name}</b><span class="desc">${a.desc}</span><span class="add">${icon('plus',19)}</span>`,'tile')).join('')}</div>`}
 function conceptDetail(key){
  const a=concepts.find(v=>v.id===key)
- popup(`${box(a.icon,a.tone)}${a.name}`,`<p>${a.def}</p><div class="formula">${a.formula}</div>${paragraph('언제 볼까요?',a.when)}${paragraph('기획전 예시',a.example)}${paragraph('이 점에 주의하세요',a.trap)}<div class="actions">${act('close','확인했어요')}</div>`)
+ popup(`${box(a.icon,a.tone)}${a.name}`,`<p>${a.simple}</p>${paragraph('무슨 뜻인가요?',a.def)}<div class="formula">${a.formula}</div>${paragraph('언제 볼까요?',a.when)}${paragraph('기획전 예시',a.example)}${paragraph('이 점에 주의하세요',a.trap)}<div class="actions">${act('close','확인했어요')}</div>`)
 }
 function quickConcepts(){return `<div class="pills">${concepts.map(c=>act('concept:'+c.id,icon('book',16)+c.name,'pill')).join('')}</div>`}
 function shortcuts(){return `<div class="grid2 shortcuts">
 ${link('check',box('pen','mint')+'<span><b>내 업무 점검하기</b><span class="desc">결정하기 전에 빠진 근거가 있는지 살펴봐요.</span></span>','tile')}
 ${link('review',box('notebook','peach')+'<span><b>다른 문제로 연습하기</b><span class="desc">고객 문의가 16% 줄면 인력도 줄여야 할까요?</span></span>','tile')}</div>`}
+// Help follows the current attempt, just like answers. Saving is opt-in.
+function guided(){return draft.guided!==false}
+function guideSwitch(){
+ return `<button type="button" class="guide-switch" role="switch" data-do="guide" aria-checked="${guided()}">${icon('book',18)}쉬운 설명<span aria-hidden="true"></span></button>`
+}
+function tip(t){return `<p class="guided tip">${icon('info',18)}<span>${t}</span></p>`}
+function orientation(){
+ const entries=[
+  ['lesson','play','mint','사례 연습','가게를 맡았다고 상상해 보세요. 먼저 내 생각을 고르고, 숫자를 확인한 뒤 다시 결정해요.'],
+  ['concepts','book','blue','개념 사전','낯선 말이 나오면 쉬운 예시로 뜻을 알아봐요.'],
+  ['check','pen','violet','내 업무 점검','지금 고민하는 일을 적고, 결정 전에 더 알아볼 게 있는지 살펴봐요.'],
+  ['records','notebook','peach','성장 기록','저장해 둔 생각을 다시 읽고 실제로 어떻게 됐는지 적어요.']
+ ]
+ return `<details class="orientation"><summary><span>${icon('book',21)}일할 때 어떤 숫자를 보고 결정할지, 사례로 연습해요.</span><b>이용 방법 ${icon('plus',17)}</b></summary>
+ <div class="orientation-reason"><b>왜 연습하나요?</b>
+ <p>“오늘 가게에 손님이 두 배나 왔어!” 좋은 소식이죠. 그런데 모두 구경만 하고 돌아갔다면 어떨까요? 결정을 내리기 전에 <b>무엇을 더 확인해야 할지</b> 연습해 봐요.</p></div>
+ <div class="directory">${entries.map(([to,ic,tone,t,d])=>link(to,box(ic,tone)+`<span><b>${t}</b><span class="desc">${d}</span></span>`,'directory-item')).join('')}</div></details>`
+}
+function startButtons(running){
+ if(draft.complete)return link('lesson',icon('tick',19)+'내 판단 다시 보기')
+ if(running)return link('lesson',icon('play',18)+'이어서 연습하기')+`<small>${draft.step+1} / 5 · ${names[draft.step]}</small>`
+ return act('begin:guided',icon('play',17)+'설명과 함께 시작하기')+act('begin:direct','바로 연습하기','direct')
+}
 function home(){
  const due=records.filter(x=>x.due&&x.due<=today()&&!x.result)
  const running=draft.started&&!draft.complete
  return `<div class="shell landing">
  ${due.length?link('records',icon('clock')+`오늘 돌아볼 기록이 ${due.length}개 있어요. <b>기록 보기</b>`,'reminder'):''}
+ ${orientation()}
  <div class="hero"><div class="heroText">
  <div class="meta"><span class="label">${running?'이어서 연습':'오늘의 사례'}</span><span>${icon('clock',17)}약 5분</span><i></i><span>${icon('bars',17)}입문</span></div>
- <h1>주문이 <em>20%</em> 늘었어요.<br>쿠폰을 또 발행할까요?</h1>
- <p>기획전 데이터를 살펴보고 다음 행사의 쿠폰 조건을 정해 보세요.</p>
- <div class="start">${link('lesson',icon('play',18)+(running?'이어서 연습하기':draft.complete?'내 판단 다시 보기':'사례 연습 시작하기'))}${running?`<small>5단계 중 ${draft.step+1}단계</small>`:''}</div>
+ <h1>주문이 <em>20%</em> 늘었어요.<br>쿠폰을 또 줄까요?</h1>
+ <p>쿠폰을 준 주에는 주문이 500건에서 600건으로 늘었어요.<br>더 많이 팔면 가게에 남는 돈도 늘까요?</p>
+ <div class="start">${startButtons(running)}</div>
  </div><img class="heroArt" src="basket.webp" alt="" fetchpriority="high"></div>
- <section><h2>사례 속 핵심 개념</h2>${conceptGrid()}</section>
- <section><h2>실무에 적용하기</h2>${shortcuts()}</section></div>`
+ <section><h2>사례에 나오는 말</h2>${conceptGrid()}</section>
+ <section><h2>내 일에 적용해 보기</h2>${shortcuts()}</section></div>`
 }
 function fields(key,label,placeholder='',type='text',obj=draft,max=450){
  const attr=`name="${key}" data-field="${key}" maxlength="${max}" placeholder="${placeholder}"`
@@ -85,30 +109,57 @@ function choices(key,options,value,style=''){
 function table(labels,rows,cls=''){
  return `<table class="${cls}"><thead><tr>${labels.map(t=>`<th scope="col">${t}</th>`).join('')}</tr></thead><tbody>${rows.map(a=>`<tr><th scope="row">${a[0]}</th>${a.slice(1).map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table>`
 }
+function growthExample(){
+ const row=(label,n)=>`<div><span>${label}</span><span class="blocks" aria-hidden="true">${'<i></i>'.repeat(n)}</span><b>${n*100}건</b></div>`
+ return `<details class="guided explainer" id="growth" ${draft.growth?'open':''}><summary>100건 늘었는데 왜 20%인가요?</summary>
+ <p>네모 한 칸을 주문 100건이라고 생각해 보세요.</p>
+ <div class="growth">${row('평소',5)}${row('행사',6)}</div>
+ <p>처음 5칸을 전부 합하면 100%예요. 한 칸은 100%를 5로 나눈 20%예요. 지금은 딱 한 칸이 더 생겼죠.</p></details>`
+}
 function startLesson(){
- return `${title('쿠폰을 또 발행할까요?','쇼핑몰 기획전을 맡았어요. 다음 행사의 목표는 비용을 빼고 남는 기여이익을 늘리는 거예요.')}
- <div class="compare"><div>평소 7일<b>500건</b></div><div>기획전 7일<b>600건 <em>+20%</em></b></div></div>
- <p class="hint">가상 데이터예요. 같은 요일 구성으로 비교하고, 한 사람당 주문은 최대 한 건으로 가정해요.</p>
- <h2>지금이라면 어떻게 하시겠어요?</h2>${choices('first',data.goals,draft.first)}
- <h3>그렇게 판단한 이유는 무엇인가요?</h3>${choices('because',data.reasons,draft.because,'compact')}
- ${fields('before','직접 적기 <small>선택</small>','내가 중요하게 생각한 근거를 한 줄로 남겨 보세요.')}`
+ return `${title('다음 주에도 쿠폰을 줄까요?','오늘은 쇼핑몰 사장님이에요. 다음 주에는 가게에 남는 돈을 늘리고 싶어요.')}
+ <p class="story">이번 주에는 모든 주문에 2,000원 할인 쿠폰을 줬어요.<span class="guided"> 손님이 2,000원을 덜 낸 만큼 가게가 부담했어요.</span></p>
+ <div class="compare"><div>평소 일주일<b>500건</b></div><div>쿠폰을 준 일주일<b>600건 <em>+20%</em></b></div></div>
+ ${growthExample()}
+ <h2>지금이라면 어떻게 하시겠어요?</h2>
+ ${tip('지금 생각과 그 이유를 하나씩 골라 보세요. 정답을 몰라도 괜찮아요. 자료를 보고 나서 다시 결정할 거예요.')}
+ ${choices('first',data.goals,draft.first)}
+ <h3>왜 그렇게 생각했나요?</h3>${choices('because',data.reasons,draft.because,'compact')}
+ ${fields('before','다른 이유를 직접 적어도 돼요 <small>선택</small>','한 줄로 적어 보세요.')}`
+}
+function receipt(){
+ const unit=data.unit, coupon=data.event.coupon, orders=data.event.orders
+ const net=calc(coupon,orders)
+ return `<div class="guided receipt">
+ <h3>한 건을 팔면 얼마가 남을까요?</h3>
+ <div class="receipt-row"><span>상품 원가와 배송비 등을 뺀 금액</span><b>${money(unit)}</b></div>
+ <div class="receipt-row"><span>가게가 낸 쿠폰값</span><b>− ${money(coupon)}</b></div>
+ <div class="receipt-row total"><span>한 건당 남는 돈</span><b>${money(net.unit)}</b></div>
+ <p>${money(net.unit)}씩 ${orders}건을 팔아 <b>${money(net.total)}</b>이 남았어요. 이렇게 매출에서 주문마다 드는 비용을 뺀 금액을 <b>기여이익</b>이라고 해요. 가게 월세처럼 매달 똑같이 드는 돈은 아직 빼지 않았어요.</p></div>`
+}
+function readLens(index){
+ return `<div aria-live="polite" class="reading">${note(data.lenses[index][2])}${index===1?receipt():''}</div>`
 }
 function explore(){
  const one=summarize(data.baseline),two=summarize(data.event)
  const seen=draft.visited,has=n=>seen.includes(n), v=has(0),m=has(1)
  const rows=[['주문자 수','500명','600명']]
  if(v)rows.push(['방문자 수','10,000명','15,000명'],['구매전환율',one.conversion,two.conversion])
- if(m)rows.push(['쿠폰 부담액 / 건','0원','2,000원'],['기여이익 / 건','6,000원','4,000원'],['전체 기여이익','300만 원','240만 원'])
- return `${title('어떤 자료부터 볼까요?','궁금한 자료부터 열어 보세요. 방문자 수와 쿠폰 비용을 모두 확인하면 다음 단계로 넘어갈 수 있어요.')}
+ if(m)rows.push(['한 건당 쿠폰값','0원','2,000원'],['한 건당 기여이익','6,000원','4,000원'],['전체 기여이익','300만 원','240만 원'])
+ const prompt=['쿠폰을 또 주기로 했네요. 손님 수와 남는 돈은 어떻게 달라졌는지 살펴볼까요?','쿠폰 금액을 바꾸기 전에 지금 조건에서 얼마나 남았는지 알아봐요.','어떤 자료가 있으면 결정하기 쉬울까요? 손님 수와 쿠폰에 쓴 돈부터 확인해 봐요.']
+ const remaining=[!v?'방문자 수':'',!m?'쿠폰 비용':''].filter(Boolean)
+ return `${title('주문이 늘면 남는 돈도 늘까요?')}
+ <p class="guided lead">${prompt[draft.first]}</p>
+ ${remaining.length?`<p class="hint">아래에서 ${remaining.map(x=>'‘'+x+'’').join('와 ')}${m?'를':'을'} 눌러 보세요. 표에 숫자가 추가돼요.</p>`:''}
  <div class="lenses">${data.lenses.map(([lab,d],i)=>act('lens:'+i,`<b>${has(i)?icon('tick',16):icon('plus',16)}${lab}</b><small>${d}</small>`,'lens '+(draft.lens===i?'selected':''),`aria-pressed="${draft.lens===i}"`)).join('')}</div>
- ${seen.length?note(data.lenses[draft.lens][2]):''}
- ${table(['7일 기준','평소','기획전'],rows)}
- ${m?'<p class="hint">플랫폼은 행사 주문마다 쿠폰 비용을 부담해요. 다른 변동비를 뺀 주문당 6,000원에서 쿠폰 비용을 한 번 더 빼면 돼요.</p>':''}
- ${v?`<details ${draft.mix?'open':''} id="mix"><summary>전체 전환율 하락, 결제 화면이 문제일까요?</summary>
- <p>이전 방문 이력이 있는지에 따라 나눠 봤어요.</p>
- ${table(['방문자','평소 구매 / 방문','행사 구매 / 방문'],[['신규','100 / 5,000','200 / 10,000'],['기존','400 / 5,000','400 / 5,000']])}
- <p>신규 고객은 2%, 기존 고객은 8%로 두 집단 모두 전환율이 그대로예요. 전환율이 낮은 신규 방문자 비중이 50%에서 약 67%로 늘면서 전체 전환율이 5%에서 4%가 됐어요.</p></details>`:''}
- ${v&&m?note('<b>주문은 100건 늘고 기여이익은 60만 원 줄었어요.</b> 두 기간의 고객 구성이 달라 쿠폰이 얼마나 영향을 줬는지는 더 확인해야 해요.'):''}
+ ${seen.length?readLens(draft.lens):''}
+ ${table(['7일 기준','평소','행사'],rows)}
+ <p class="hint">두 기간 모두 같은 요일에 시작해요. 한 사람이 한 번만 주문한다고 가정했어요.</p>
+ ${v&&m?note('<b>주문은 100건 늘었는데, 남는 돈은 300만 원에서 240만 원으로 60만 원 줄었어요.</b> 두 주에 찾아온 손님이 달라서 이 차이가 전부 쿠폰 때문인지는 아직 몰라요.'):''}
+ ${v?`<details ${draft.mix?'open':''} id="mix"><summary>구매한 사람의 비율은 왜 줄었을까요?</summary>
+ <p>처음 온 손님과 전에 왔던 손님을 나눠 봤어요. 각 칸은 방문자 중 구매한 사람 수를 보여 줘요.</p>
+ ${table(['손님','평소','행사'],[['처음 방문','5,000명 중 100명','10,000명 중 200명'],['다시 방문','5,000명 중 400명','5,000명 중 400명']])}
+ <p>처음 온 손님은 100명 중 2명, 다시 온 손님은 100명 중 8명이 샀어요. 두 주 모두 같아요. 그런데 행사 때는 원래 덜 사는 첫 방문 손님이 두 배로 늘었어요. 그래서 전체로 보면 100명 중 5명에서 4명으로 줄었어요.</p></details>`:''}
  ${quickConcepts()}`
 }
 
@@ -121,33 +172,47 @@ function money(n){return n%10000===0&&n!==0?fmt(n/10000)+'만 원':fmt(n)+'원'}
 function bars(){
  const {total,unit,ref,diff,need}=calc(draft.price,draft.orders)
  const biggest=Math.max(total,ref)
- return `<h3>가정한 기여이익</h3><div class="numbers"><strong>${money(total)}</strong><b>${diff===0?'평소와 같아요':'평소보다 '+money(Math.abs(diff))+(diff>0?' 많아요':' 적어요')}</b></div>
+ return `<h3>가게에 남는 돈</h3><div class="numbers"><strong>${money(total)}</strong><b>${diff===0?'평소와 같아요':'평소보다 '+money(Math.abs(diff))+(diff>0?' 많아요':' 적어요')}</b></div>
  ${[['평소',ref],['내 가정',total]].map(([k,n])=>`<div class="bar"><span>${k}</span><div><i style="width:${100*n/biggest}%"></i></div><b>${money(n)}</b></div>`).join('')}
- <p>${money(unit)} × ${fmt(draft.orders)}건 = ${money(total)}</p>
- <hr>${!need||need>15000?'이 조건에서는 평소 기여이익에 도달할 수 없어요.':`평소 300만 원에 도달하려면 최소 <strong>${fmt(need)}건</strong>이 필요해요.`}`
+ <p><span class="guided">한 건당 6,000원 − ${money(draft.price)} = ${money(unit)}<br></span>${money(unit)} × ${fmt(draft.orders)}건 = ${money(total)}</p>
+ <hr>${!need||need>15000?'이 조건에서는 평소 기여이익에 도달할 수 없어요.':`평소처럼 300만 원을 남기려면 최소 <strong>${fmt(need)}건</strong>이 필요해요.`}`
+}
+function simPrompt(){
+ if(draft.price===1000&&draft.orders===600)return '쿠폰값을 1,000원 줄이니 한 건에 5,000원이 남아요. 이대로 600건을 팔면 평소와 같은 300만 원이 남아요.'
+ if(draft.price===2000&&draft.orders===750)return '쿠폰은 2,000원 그대로예요. 평소처럼 300만 원을 남기려면 이번 행사보다 150건을 더 팔아야 해요.'
+ if(draft.price===2000&&draft.orders===600)return '지금은 행사 때와 같은 조건이에요. ‘1,000원 쿠폰 · 600건’을 눌러서 남는 돈이 얼마나 달라지는지 보세요.'
+ return '아래 숫자는 직접 정한 조건에서 남는 돈이에요. 버튼을 누르면 다른 조건으로 다시 계산할 수 있어요.'
 }
 function simulator(){
- return `${title('같은 이익을 내려면 몇 건이 필요할까요?','쿠폰을 덜 줘도 600건이 유지될까요? 금액과 주문 수를 직접 바꿔 보세요.')}
+ return `${title('쿠폰을 1,000원으로 줄이면 어떨까요?','평소에는 일주일에 300만 원이 남았어요. 쿠폰을 줘도 그만큼 남기려면 몇 건을 팔아야 할까요?')}
+ <div id="simPrompt" aria-live="polite">${tip(simPrompt())}</div>
+ <div class="pills examples">${act('cheap','1,000원 쿠폰 · 600건','pill',`aria-pressed="${draft.price===1000&&draft.orders===600}"`)}${act('same','2,000원 쿠폰 · 750건','pill',`aria-pressed="${draft.price===2000&&draft.orders===750}"`)}${act('resetMath',icon('redo',16)+'처음 값으로','pill')}</div>
  <div class="sim">
  <div>${control('price','주문당 쿠폰','원',6000,1)}${control('orders','가정한 주문 수','건',15000,1)}
  <div class="error" role="alert" id="mathError"></div></div>
  <div id="math" aria-live="polite">${bars()}</div></div>
- <div class="pills">${act('resetMath',icon('redo',16)+'행사 값 복원','pill')}${act('cheap','1,000원 쿠폰 · 600건','pill')}${act('same','2,000원 쿠폰 · 750건','pill')}</div>
- <p class="hint">한 건당 6,000원에서 쿠폰 금액을 뺀 뒤 주문 수를 곱해요. 주문 수는 직접 정한 가정으로, 실제 수요를 예측한 값이 아니에요.</p>
- <h2>1,000원 쿠폰으로 300만 원을 내려면?</h2>
+ <p class="hint">주문 수는 직접 바꿔 보는 숫자예요. 쿠폰을 줄여도 실제로 600건이 들어올지는 아직 몰라요.</p>
+ <h2>1,000원 쿠폰으로 300만 원을 남기려면 최소 몇 건이 필요할까요?</h2>
  ${choices('test',['500건이면 돼요','600건이 필요해요','750건이 필요해요'],draft.test)}
  ${draft.test==null?'':note((draft.test===1?'맞아요. ':'다시 계산해 볼까요? ')+'한 건당 5,000원이 남으니 600건이 필요해요. 실제로 그만큼 주문할지는 실험으로 확인해야 해요.')}`
 }
 function experiment(){
- return `${title('쿠폰을 바꾼 효과는 어떻게 볼까요?','1,000원 쿠폰의 효과를 알아보려고 해요. 광고와 계절의 영향을 줄이려면 어떤 집단을 비교하는 게 좋을까요?')}
- ${choices('exp',['지난달 방문자와 이번 달 방문자','이번 달 쿠폰을 쓴 사람과 쓰지 않은 사람','같은 기간에 무작위로 나눈 쿠폰 지급 집단과 미지급 집단'],draft.exp)}
- ${draft.exp==null?'':`${note(['기간이 다르면 광고나 계절에 따른 차이도 섞일 수 있어요.','구매 의사가 높은 사람일수록 쿠폰을 더 많이 쓸 수 있어요.','맞아요. 같은 기간, 같은 자격의 방문자를 두 집단으로 무작위 배정했어요.'][draft.exp]+' 실험 전 정한 대상 모두를 포함하고, 다시 방문해도 같은 조건을 유지해요.')}
- <h2>두 집단에 10,000명씩 배정했어요</h2>
- <p>쿠폰이 수익에 미친 영향을 보려면 구매하지 않은 사람까지 포함한 방문자당 기여이익을 비교해요.</p>
+ const feedback=[
+  '지난달과 이번 달은 날씨나 광고가 달랐을 수 있어요. 그럼 쿠폰 덕분에 더 팔렸는지 알기 어려워요.',
+  '어차피 살 생각이던 손님이 쿠폰을 더 자주 쓸 수도 있어요. 쿠폰을 쓰기 전에 두 팀을 나눠야 해요.',
+  '맞아요. 같은 시기에 손님을 무작위로 나누면 처음부터 살 마음이 컸던 손님이 한쪽에 몰릴 가능성이 작아져요.'
+ ]
+ return `${title('쿠폰 덕분에 더 팔렸는지 어떻게 알까요?','이번엔 1,000원 쿠폰을 시험해 볼 거예요. 누구와 누구를 비교하면 공평할까요?')}
+ ${tip('비 오는 날 우산 할인 쿠폰을 줬더니 우산이 더 팔렸어요. 쿠폰 덕분일까요, 비가 와서일까요? 어떤 조건을 똑같이 맞춰야 할지 생각해 보세요.')}
+ ${choices('exp',['지난달 손님과 이번 달 손님','이번 달에 쿠폰을 쓴 손님과 쓰지 않은 손님','같은 기간에 손님을 무작위로 나눠 한쪽에만 쿠폰을 줘요'],draft.exp)}
+ ${draft.exp==null?'':`${note(feedback[draft.exp])}
+ <h2>손님을 무작위로 두 팀으로 나눴어요</h2>
+ <p>동전을 던지듯 1만 명씩 두 팀으로 나눠 한쪽에만 1,000원 쿠폰을 줬어요. 다시 온 손님은 원래 팀에 그대로 뒀어요.</p>
  ${table(['가상 실험','쿠폰 없음','1,000원 쿠폰'],[['주문 수','500건','580건'],['구매전환율','5%','5.8%'],['전체 기여이익','300만 원','290만 원'],['방문자당 기여이익','300원','290원']])}
- <h3>지금 바로 1,000원 쿠폰을 확대할까요?</h3>
- ${choices('outcome',['주문이 80건 늘어 확대해요','수익 개선이 불확실해 확대를 보류해요','2,000원 쿠폰이 더 좋다고 결론 내려요'],draft.outcome)}
- ${draft.outcome==null?'':note(['주문은 늘었지만 방문자당 10원이 덜 남았어요.','목표에 맞는 판단이에요. 방문자당 10원이 덜 남았어요.','이 실험에는 2,000원 쿠폰을 받은 집단이 없어요.'][draft.outcome]+' 관측된 차이가 우연일 가능성과 취소율도 살펴야 해요. 장기 효과를 보려면 첫 구매 고객의 재구매를 같은 기간 동안 추적해야 해요.')}`}`
+ ${tip('맨 아래 줄은 손님 한 명당 평균 얼마가 남았는지 보여 줘요. 안 산 손님도 포함해요. 예를 들어 290만 원을 1만 명으로 나누면 한 명당 290원이에요.')}
+ <h3>지금 바로 모두에게 1,000원 쿠폰을 줄까요?</h3>
+ ${choices('outcome',['주문이 80건 늘었으니 모두에게 줘요','남는 돈이 늘지 않아서 일단 기다려요','2,000원 쿠폰이 더 좋다고 결론 내려요'],draft.outcome)}
+ ${draft.outcome==null?'':note(['주문은 늘었지만 한 명당 10원이 덜 남았어요. 남는 돈을 늘리는 게 목표라면 지금은 기다리는 편이 좋아요.','목표에 맞는 판단이에요. 주문은 80건 더 들어왔지만 한 명당 10원이 덜 남았어요.','이번에 시험한 건 1,000원 쿠폰이에요. 2,000원 쿠폰은 따로 비교해야 해요.'][draft.outcome]+' 이 차이가 우연히 생겼을 가능성과 주문 취소도 살펴봐야 해요.')}`}`
 }
 function comparison(obj){
  const card=(name,v,s)=>`<div><small>${name}</small><b>${esc(data.goals[v])}</b><p>${esc(s)}</p></div>`
@@ -156,37 +221,53 @@ function comparison(obj){
 function nextFields(obj,example){
  return fields('action','다음 업무에서 해 볼 일',example,'area',obj)+fields('due','다시 볼 날짜 <small>선택</small>','','date',obj)
 }
-function reflection(){
+function guidance(){
+ const key=[
+  '같은 쿠폰을 다시 주기로 했네요. 그 전에 주문이 얼마나 더 들어와야 할지 살펴보세요.',
+  '조건을 바꿔 보기로 했네요. 비교할 때는 쿠폰 금액 외에 다른 조건을 가능한 한 같게 맞춰 보세요.',
+  '결정을 잠시 미뤘네요. 다음에는 같은 기간에 2,000원 쿠폰을 준 팀과 주지 않은 팀을 비교해 보세요.'
+ ][draft.final]
+ return `<section class="guided takeaway"><h3>${icon('flag',19)}이럴 땐 어떻게 결정하면 좋을까요?</h3>
+ <p>${key}</p><p><b>이번에는 모두에게 바로 주기보다, 일부에게 먼저 시험해 보는 편이 좋아요.</b> 2,000원 쿠폰을 준 주에는 주문이 100건 늘어도 60만 원이 덜 남았어요. 평소만큼 남기려면 750건이 필요해요.</p>
+ <p>앞에서 두 팀으로 비교한 건 1,000원 쿠폰이었어요. 2,000원 쿠폰의 효과는 따로 확인해야 해요.</p></section>`
+}
+function judged(){
  const can=draft.final!=null&&(draft.ground!=null||draft.after?.trim())
- return `${title('처음 생각과 비교해 보세요','같은 결론을 유지해도 괜찮아요. 어떤 근거가 생겼고 무엇이 여전히 궁금한지 살펴보세요.')}
+ return can?comparison(draft)+guidance():''
+}
+function reflection(){
+ return `${title('처음 생각과 비교해 보세요','처음 질문으로 돌아왔어요. 가게에 남는 돈을 늘리려면 어떤 결정을 내리시겠어요?')}
+ ${tip('처음과 같은 답이어도 괜찮아요. 답과 이유를 하나씩 고르면 처음 생각과 추천 답변을 볼 수 있어요.')}
  <h2>다음에도 같은 2,000원 쿠폰을 줄까요?</h2>
  ${choices('final',data.goals,draft.final)}
- <h3>지금 가장 중요하게 본 근거를 골라 보세요.</h3>
+ <h3>결정할 때 무엇을 가장 중요하게 봤나요?</h3>
  ${choices('ground',data.grounds,draft.ground,'compact')}
  ${fields('after','내 근거 직접 적기 <small>선택</small>','놓쳤던 부분이나 더 알아볼 점을 적어 보세요.')}
- <div id="compare">${can?comparison(draft):''}</div>
- <details><summary>판단 예시 보기</summary><p>같은 쿠폰의 전면 적용은 보류할게요. 주문은 20% 늘었지만 기여이익은 60만 원 줄었고 고객 구성도 달라졌어요. 2,000원 쿠폰을 따로 시험해 방문자당 기여이익과 취소율을 확인하겠습니다.</p></details>
+ <div id="compare" aria-live="polite">${judged()}</div>
+ <details class="meeting"><summary>회의에서 이렇게 말해 보세요</summary><p>모두에게 같은 쿠폰을 주는 건 잠시 미루겠습니다. 주문은 20% 늘었지만 기여이익은 60만 원 줄었고 고객 구성도 달라졌어요. 2,000원 쿠폰을 따로 시험해 방문자당 기여이익과 취소율을 확인하겠습니다.</p></details>
+ <p class="guided hint">여기까지 하면 연습이 끝나요. 기록을 남기고 싶다면 다음에 해 볼 일을 적거나 아래 예시를 눌러 주세요.</p>
  ${nextFields(draft,'예시를 선택하거나 내 계획을 직접 적어 보세요.')}
  ${act('example','보고서에 방문자당 기여이익 추가하기','pill')}
  ${saveInfo()}`
 }
-const names=['첫 판단','자료 확인','조건 바꾸기','효과 검증','돌아보기']
+const names=['첫 생각','자료 보기','계산하기','비교하기','돌아보기']
 function saveInfo(){return '<p class="hint">저장을 누르면 이 브라우저에만 기록이 남아요. 고객 정보와 회사 내부 자료는 제외해 주세요.</p>'}
 function lesson(){
  const i=draft.step
- if(draft.complete) return `<div class="narrow panel">${kicker(icon('tick')+'사례 연습 완료')}${title('첫 판단을 다시 살펴봤어요.','다른 상황에서도 같은 질문을 꺼낼 수 있을지 연습해 보세요.')}${comparison(draft)}${draft.action?paragraph('다음에 해 볼 일',esc(draft.action)):''}<div class="actions">${link('review','복습 문제 풀기')}${draft.logged?link('records','성장 기록 보기','btn white'):act('saveLate','기록 작성하러 가기','btn white')}${act('retry','다시 연습하기','plain')}</div></div>`
+ if(draft.complete) return `<div class="narrow panel">${kicker(icon('tick')+'사례 연습 완료')}${title('더 많이 팔아도 남는 돈은 줄 수 있어요.','다음에 좋은 숫자를 보면 한 가지 더 물어보세요. “처음에 늘리고 싶었던 것도 같이 늘었을까?”')}${comparison(draft)}
+ <p class="wrapup"><b>다음 연습</b> 고객 문의가 줄었어요. 손님들이 덜 불편해진 걸까요, 주문이 줄어든 걸까요?</p>${draft.action?paragraph('다음에 해 볼 일',esc(draft.action)):''}<div class="actions">${link('review','복습 문제 풀기')}${draft.logged?link('records','성장 기록 보기','btn white'):act('saveLate','기록 작성하러 가기','btn white')}${act('retry','다시 연습하기','plain')}</div></div>`
  return `<div class="narrow">
- <div class="row headrow"><b>기획전 쿠폰 <span class="muted">· 가상 사례</span></b><label class="toggle"><input type="checkbox" id="autosave" ${saved?'checked':''}>이 브라우저에 진행 저장</label></div>
+ <div class="row headrow"><b>쇼핑몰 쿠폰 <span class="muted">· 가상 사례</span></b>${guideSwitch()}</div>
  <ol class="progress">${names.map((n,j)=>`<li class="${j<=i?'filled':''}" ${j===i?'aria-current="step"':''}><span>${j+1}. </span>${n}</li>`).join('')}</ol>
  <article class="panel">${[startLesson,explore,simulator,experiment,reflection][i]()}
  <div class="error" role="alert" id="error"></div><div class="actions">
  ${i?act('previous','이전','btn white'):link('home','홈','btn white')}
  ${i===4?act('finish','저장 없이 마치기','plain')+act('saveLesson','기록 저장하고 마치기'):act('next',names[i+1])}</div></article>
- <div class="row below">${act('reset',icon('redo',16)+'처음부터','plain')}${act('privacy',icon('info',16)+'저장 안내','plain')}</div></div>`
+ <div class="row below"><label class="toggle"><input type="checkbox" id="autosave" ${saved?'checked':''}>이 브라우저에 진행 저장</label>${act('reset',icon('redo',16)+'처음부터','plain')}${act('privacy',icon('info',16)+'저장 안내','plain')}</div></div>`
 }
 function check(){
  const topic=checks[work.topic]
- return `<div class="narrow panel">${kicker(icon('pen')+'내 업무 점검')}${title('오늘 어떤 결정을 내려야 하나요?','현재 생각을 적고, 더 확인할 근거 한 가지를 찾아보세요.')}
+ return `<div class="narrow panel">${kicker(icon('pen')+'내 업무 점검')}${title('오늘 어떤 결정을 내려야 하나요?','결정할 일과 지금 생각을 적어 보세요. 어디서 막혔는지 고르면, 놓친 게 없는지 확인할 질문이 나와요.')}
  ${fields('title','내가 결정할 일','예) 다음 달에도 같은 쿠폰을 발행할까요?','text',work,95)}
  ${fields('reason','지금 생각과 그 이유','예) 주문이 늘었으니 같은 조건으로 진행하고 싶어요.','area',work)}
  <h3>어디에서 막혔나요?</h3>${choices('topic',checks.map(t=>[t[0],t[1]]),work.topic,'compact')}
@@ -197,8 +278,9 @@ function check(){
  <div class="actions">${act('workNote','저장 없이 정리','btn white')}${act('saveWork','성장 기록에 저장')}</div></div>`
 }
 function revision(){
- return `<div class="narrow panel">${kicker(icon('book')+'복습 문제 · 가상 사례')}${title('문의가 16% 줄면 인력도 줄일까요?','같은 길이의 두 기간에 결제한 주문을 비교했어요. 결제 후 7일 이내에 접수된 문의를 집계했고, 한 주문에서 여러 번 문의할 수 있어요.')}
+ return `<div class="narrow panel">${kicker(icon('book')+'복습 문제 · 가상 사례')}${title('문의가 16% 줄면 인력도 줄일까요?','상담팀에서 다음 주에 몇 명이 일할지 정하려고 해요. 표를 보고 세 질문에 하나씩 답해 보세요.')}
  ${table(['항목','지난 기간','이번 기간'],[['문의','500건','420건'],['주문','10,000건','7,000건']])}
+ <p class="hint">두 기간의 길이는 같아요. 결제 후 7일 안에 들어온 문의를 셌어요. 주문 한 건에 문의가 여러 번 들어올 수도 있어요.</p>
  ${quiz.map(([q,a,k,why],i)=>`<h3>${i+1}. ${q}</h3>${choices('q'+i,a,review['q'+i])}${review.done?note(`<b>${review['q'+i]===k?'맞아요.':'다시 살펴봐요.'}</b> ${why}`):''}`).join('')}
  <div id="error" class="error" role="alert"></div>
  ${review.done?`<h2>세 문제 중 ${quiz.filter((q,i)=>review['q'+i]===q[2]).length}개를 맞혔어요.</h2><p>업무량을 보려면 실제로 접수된 건수와 시간을, 고객 경험을 보려면 주문당 문의와 그 원인을 함께 확인하세요.</p><div class="actions">${act('reviewAgain','한 번 더 풀기','btn white')}${link('check','내 업무에 적용하기')}</div>`:`<div class="actions">${act('review','해설 확인하기')}</div>`}</div>`
@@ -208,7 +290,7 @@ let edit=null
 function recordList(){
  const sorted=[...records].sort((a,b)=>Number(isDue(b))-Number(isDue(a)))
  const list=sorted.filter(a=>tab==='all'||(tab==='due'?isDue(a):tab==='later'?!isDue(a)&&!a.result:!!a.result))
- return `<div class="narrow list">${title('성장 기록','그때의 판단과 실제로 해 본 일을 나란히 살펴보세요.')}
+ return `<div class="narrow list">${title('성장 기록','연습이나 업무 점검을 마칠 때 저장한 기록이 여기에 모여요. 기록을 누르면 나중에 실제 결과를 적을 수 있어요.')}
  ${saved?`<div class="reminder">${link('lesson','기획전 연습 이어서 보기','plain')}${act('clearDraft','진행 기록 삭제','plain')}</div>`:''}
  ${records.length?`<div class="pills filters">${[['all','전체'],['due','확인할 기록'],['later','예정·미정'],['done','회고 완료']].map(([k,t])=>act('tab:'+k,t,'pill',`aria-pressed="${k===tab}"`)).join('')}</div>`:''}
  ${list.length?list.map(r=>`<a href="#records/${r.id}" class="panel entry"><div class="row"><span class="eyebrow">${r.type==='work'?'내 업무 점검':'사례 연습'}</span><small>${dateText(r.date)}</small></div><h2>${esc(r.title)}</h2><p>${esc(r.action||r.after||data.grounds[r.ground])}</p><div class="row"><span class="status">${r.result?'회고 완료':isDue(r)?'돌아볼 때예요':r.due?'확인 예정':'날짜 미정'}</span><small>${r.due?'다시 볼 날짜 '+dateText(r.due):'자세히 보기'}</small></div></a>`).join(''):`<div class="empty panel">${box('notebook','mint')}<h2>${records.length?'이 분류에 기록이 없어요.':'첫 기록을 남겨 보세요.'}</h2><p>지금 고민 중인 일을 점검하거나 기획전 사례로 연습해 보세요.</p><div class="actions">${link('lesson','사례 연습','btn white')}${link('check','내 업무 점검')}</div></div>`}
@@ -228,11 +310,12 @@ function detail(){
  <p class="hint">결과를 작성해 저장하면 회고 완료로 표시해요.</p><div class="error" id="error" role="alert"></div>
  <div class="actions">${act('delete','기록 삭제','plain red')}${act('edit','변경 사항 저장')}</div></div>`
 }
-function dictionary(){return `<div class="shell dictionary">${title('개념 사전','기획전 사례에서 바로 써 볼 수 있는 세 가지 개념이에요.')}${conceptGrid()}<section>${link('lesson',icon('play',18)+'기획전 사례로 연습하기')}</section></div>`}
+function dictionary(){return `<div class="shell dictionary">${title('개념 사전','궁금한 말을 눌러 보세요. 쉬운 예시부터 계산하는 방법까지 볼 수 있어요.')}${conceptGrid()}<section>${link('lesson',icon('play',18)+'기획전 사례로 연습하기')}</section></div>`}
 function render(newPage=false,focusKey=''){
  const top=window.scrollY
  const [section]=route.split('/')
  nav()
+ main.classList.toggle('direct-mode',section==='lesson'&&!guided())
  const views={home,lesson,review:revision,concepts:dictionary,records:edit?detail:recordList,check}
  main.innerHTML=(Object.hasOwn(views,section)?views[section]:home)()
  document.title=edit?'성장 기록 · Working Lab':(main.querySelector('h1')?.innerText.replaceAll('\n',' ')||'비즈니스 학습 공간')+' · Working Lab'
@@ -263,7 +346,12 @@ function math(input){
  if(good){
   $('#error').textContent=''
   draft.price=price;draft.orders=orders
-  $('#priceBar').value=price;$('#ordersBar').value=orders;$('#math').innerHTML=bars();sync()
+  $('#priceBar').value=price;$('#ordersBar').value=orders;$('#math').innerHTML=bars()
+  const prompt=$('#simPrompt span')
+  if(prompt.textContent!==simPrompt())prompt.textContent=simPrompt()
+  $('[data-do="cheap"]').setAttribute('aria-pressed',String(price===1000&&orders===600))
+  $('[data-do="same"]').setAttribute('aria-pressed',String(price===2000&&orders===750))
+  sync()
  }
 }
 document.addEventListener('input',e=>{
@@ -273,11 +361,11 @@ document.addEventListener('input',e=>{
  const obj=edit||(route==='check'?work:draft)
  obj[k]=a.value
  if(obj===draft){
-  if(k==='after'&&draft.final!=null)$('#compare').innerHTML=(draft.after.trim()||draft.ground!=null)?comparison(draft):''
+  if(k==='after'&&draft.final!=null)$('#compare').innerHTML=judged()
   sync()
  }
 })
-document.addEventListener('toggle',e=>{if(e.target.id==='mix'&&e.target.isConnected){draft.mix=e.target.open;sync()}},true)
+document.addEventListener('toggle',e=>{if(['mix','growth'].includes(e.target.id)&&e.target.isConnected){draft[e.target.id]=e.target.open;sync()}},true)
 document.addEventListener('change',e=>{
  if(e.target.id==='autosave'){
   const on=e.target.checked
@@ -291,7 +379,7 @@ function validateLesson(){
  d.first==null?'처음 판단을 골라 주세요.':d.because==null&&!d.before?.trim()?'이유를 고르거나 한 줄로 적어 주세요.':'',
  ![0,1].every(i=>d.visited.includes(i))?'방문자 수와 쿠폰 비용을 모두 열어 보세요.':'',
  $('#mathError')?.textContent?'입력한 값을 다시 확인해 주세요.':d.test==null?'필요한 주문 수를 골라 주세요.':'',
- d.exp==null||d.outcome==null?'비교 방법과 실험 뒤의 판단을 모두 골라 주세요.':'',
+ d.exp==null?'먼저 비교할 두 팀을 골라 주세요.':d.outcome==null?'표를 보고 1,000원 쿠폰을 모두에게 줄지 골라 주세요.':'',
  d.final==null?'마지막 판단을 골라 주세요.':d.ground==null&&!d.after?.trim()?'근거를 고르거나 적어 주세요.':''
  ][d.step]
  if(msg){error(msg);return false}
@@ -319,6 +407,14 @@ document.addEventListener('click',e=>{
  if(e.target.closest('.skip')){e.preventDefault();main.focus();return}
  const t=e.target.closest('[data-do]');if(!t)return
  const key=t.dataset.do,[a,b,i]=key.split(':')
+ if(a==='begin'){draft.guided=b==='guided';location.hash='lesson';return}
+ if(a==='guide'){
+  draft.guided=!guided()
+  t.setAttribute('aria-checked',String(guided()))
+  main.classList.toggle('direct-mode',!guided())
+  sync()
+  return
+ }
  if(a==='close')return modal.close()
  if(a==='privacy')return popup('기록 저장 안내','<p>계정 없이 연습할 수 있어요. 진행 저장을 켜면 작성 중인 기획전 사례를, 기록 저장을 누르면 해당 기록을 현재 브라우저에 보관해요. 개인 입력은 외부로 보내지 않아요.</p><p>저장하지 않은 내용은 새로고침하면 사라져요. 저장한 내용도 다른 브라우저에 동기화되지 않으며, 사이트 데이터를 지우면 삭제돼요. 공용 기기에서는 저장하지 마세요.</p><p>저장한 항목은 성장 기록에서 하나씩 삭제할 수 있어요. 업무 점검에는 개인 정보나 회사 내부 수치를 입력하지 마세요.</p>')
  if(a==='concept')return conceptDetail(b)
@@ -342,7 +438,7 @@ document.addEventListener('click',e=>{
  if(a==='reset'||a==='clearDraft')return confirmBox('진행 중인 연습을 지울까요?','저장한 성장 기록은 그대로 남아요.','retry','진행 내용 지우기')
  if(a==='retry'){
   if(saved&&!persist(records,null))return
-  modal.close();draft=fresh();draft.started=route==='lesson';render(true);return
+  modal.close();draft={...fresh(),guided:guided(),started:route==='lesson'};render(true);return
  }
  if(a==='finish'||a==='saveLesson')return finish(a==='saveLesson')
  if(a==='saveLate'){draft.complete=false;render(true);return}
