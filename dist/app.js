@@ -1,3 +1,5 @@
+import {runCase,runTopics,steps,answered,newRun,validRun} from './startup.mjs'
+import {runningPages} from './run-view.js'
 import {data,fmt,calc,summarize,checks,concepts,quiz} from './case.mjs'
 const $=q=>document.querySelector(q)
 const main=$('main'),modal=$('dialog')
@@ -27,17 +29,23 @@ const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(
 const id=()=>crypto.randomUUID()
 const dateText=v=>v?esc(v).replaceAll('-','. '):'날짜 미정'
 const fresh=()=>({version:data.version,step:0,price:data.event.coupon,orders:data.event.orders,visited:[]})
-// Persist completed entries and the optional in-progress case together.
+// Keep both drafts independent and preserve the original v0.2 coupon draft.
+let run=newRun(), savedRun=null
+const runningView=runningPages({icon,act,link,kicker,title,tip,choices,note,guideSwitch,fields,esc,saveInfo})
 let records=[],saved=null,draft=fresh(),work={},review={},tab='all',route='',timer
 try{const x=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(x?.records)) records=x.records
+ if(validRun(x?.running)){run=x.running;savedRun=x.running}
  if(x?.draft?.version===data.version){draft=x.draft;saved=x.draft}
 }catch{}
 function notify(msg){clearTimeout(timer);$('#toast').textContent=msg;$('#toast').classList.add('show');timer=setTimeout(()=>$('#toast').classList.remove('show'),3500)}
-function persist(next=records,d=saved){
- try{localStorage.setItem(KEY,JSON.stringify({records:next,draft:d}));records=next;saved=d;return true}
+function persist(next=records,d=saved,r=savedRun){
+ try{localStorage.setItem(KEY,JSON.stringify({records:next,draft:d,running:r}));records=next;saved=d;savedRun=r;return true}
  catch{notify('저장할 수 없어요. 브라우저 저장 설정을 확인해 주세요.');return false}
 }
 function sync(){if(saved)persist(records,draft)}
+function syncRun(){if(savedRun)persist(records,saved,run)}
+function activeLesson(){return route==='startup'?run:draft}
+function startup(){return runningView.page(run,!!savedRun)}
 function act(a,label,cl='btn',attrs=''){return `<button type="button" class="${cl}" data-do="${a}" ${attrs}>${label}</button>`}
 function link(r,label,cl='btn'){return `<a class="${cl}" href="#${r}">${label}</a>`}
 function box(name,tone){return `<span class="glyph ${tone}">${icon(name,25)}</span>`}
@@ -49,55 +57,73 @@ function popup(t,body){modal.innerHTML=`<div class="modalbody"><div class="row">
 function confirmBox(t,txt,key,yes='삭제하기'){popup(t,`<p>${txt}</p><div class="actions">${act('close','취소','btn white')}${act(key,yes,yes==='삭제하기'?'btn danger':'btn')}</div>`)}
 function nav(){
  const v=route.split('/')[0]
- const navItems=[['home','홈'],['lesson','사례 연습'],['concepts','개념 사전'],['records','성장 기록']]
- $('#header').innerHTML=`<div class="shell nav"><a class="brand" href="#home"><img src="mark.svg" alt="">Working Lab</a><nav aria-label="주 메뉴">${navItems.map(([to,k])=>`<a href="#${to}" ${v===to||v==='review'&&to==='lesson'?'aria-current="page"':''}>${k}</a>`).join('')}</nav>${link('check',icon('pen',18)+'내 업무 점검','checklink')}</div>`
+ const navItems=[['home','홈'],['cases','사례 연습'],['concepts','개념 사전'],['records','성장 기록']]
+ $('#header').innerHTML=`<div class="shell nav"><a class="brand" href="#home"><img src="mark.svg" alt="">Working Lab</a><nav aria-label="주 메뉴">${navItems.map(([to,k])=>`<a href="#${to}" ${v===to||['startup','lesson','review'].includes(v)&&to==='cases'?'aria-current="page"':''}>${k}</a>`).join('')}</nav>${link('check',icon('pen',18)+'내 업무 점검','checklink')}</div>`
 }
-function conceptGrid(){return `<div class="grid3">${concepts.map(a=>act('concept:'+a.id,`${box(a.icon,a.tone)}<b>${a.name}</b><span class="desc">${a.desc}</span><span class="add">${icon('plus',19)}</span>`,'tile')).join('')}</div>`}
+function conceptGrid(items=concepts){return `<div class="grid3">${items.map(a=>act('concept:'+a.id,`${box(a.icon,a.tone)}<b>${a.name}</b><span class="desc">${a.desc}</span><span class="add">${icon('plus',19)}</span>`,'tile')).join('')}</div>`}
 function conceptDetail(key){
- const a=concepts.find(v=>v.id===key)
- popup(`${box(a.icon,a.tone)}${a.name}`,`<p>${a.simple}</p>${paragraph('무슨 뜻인가요?',a.def)}<div class="formula">${a.formula}</div>${paragraph('언제 볼까요?',a.when)}${paragraph('기획전 예시',a.example)}${paragraph('이 점에 주의하세요',a.trap)}<div class="actions">${act('close','확인했어요')}</div>`)
+ const a=[...concepts,...runTopics].find(v=>v.id===key)
+ popup(`${box(a.icon,a.tone)}${a.name}`,`<p>${a.simple}</p>${paragraph('무슨 뜻인가요?',a.def)}<div class="formula">${a.formula}</div>${paragraph('언제 볼까요?',a.when)}${paragraph(runTopics.includes(a)?'러닝 모임 예시':'기획전 예시',a.example)}${paragraph('이 점에 주의하세요',a.trap)}<div class="actions">${act('close','확인했어요')}</div>`)
 }
 function quickConcepts(){return `<div class="pills">${concepts.map(c=>act('concept:'+c.id,icon('book',16)+c.name,'pill')).join('')}</div>`}
-function shortcuts(){return `<div class="grid2 shortcuts">
-${link('check',box('pen','mint')+'<span><b>내 업무 점검하기</b><span class="desc">결정하기 전에 빠진 근거가 있는지 살펴봐요.</span></span>','tile')}
-${link('review',box('notebook','peach')+'<span><b>다른 문제로 연습하기</b><span class="desc">고객 문의가 16% 줄면 인력도 줄여야 할까요?</span></span>','tile')}</div>`}
 // Help follows the current attempt, just like answers. Saving is opt-in.
-function guided(){return draft.guided!==false}
+function guided(){return activeLesson().guided!==false}
 function guideSwitch(){
  return `<button type="button" class="guide-switch" role="switch" data-do="guide" aria-checked="${guided()}">${icon('book',18)}쉬운 설명<span aria-hidden="true"></span></button>`
 }
 function tip(t){return `<p class="guided tip">${icon('info',18)}<span>${t}</span></p>`}
 function orientation(){
  const entries=[
-  ['lesson','play','mint','사례 연습','가게를 맡았다고 상상해 보세요. 먼저 내 생각을 고르고, 숫자를 확인한 뒤 다시 결정해요.'],
+  ['cases','play','mint','사례 연습','러닝 모임과 쇼핑몰 등에서 일어나는 일을 골라요. 먼저 내 생각을 고르고, 결과를 확인한 뒤 다시 결정해요.'],
   ['concepts','book','blue','개념 사전','낯선 말이 나오면 쉬운 예시로 뜻을 알아봐요.'],
   ['check','pen','violet','내 업무 점검','지금 고민하는 일을 적고, 결정 전에 더 알아볼 게 있는지 살펴봐요.'],
   ['records','notebook','peach','성장 기록','저장해 둔 생각을 다시 읽고 실제로 어떻게 됐는지 적어요.']
  ]
- return `<details class="orientation"><summary><span>${icon('book',21)}일할 때 어떤 숫자를 보고 결정할지, 사례로 연습해요.</span><b>이용 방법 ${icon('plus',17)}</b></summary>
+ return `<details class="orientation"><summary><span>${icon('book',21)}일할 때 무엇을 확인하고 결정할지, 사례로 연습해요.</span><b>이용 방법 ${icon('plus',17)}</b></summary>
  <div class="orientation-reason"><b>왜 연습하나요?</b>
  <p>“오늘 가게에 손님이 두 배나 왔어!” 좋은 소식이죠. 그런데 모두 구경만 하고 돌아갔다면 어떨까요? 결정을 내리기 전에 <b>무엇을 더 확인해야 할지</b> 연습해 봐요.</p></div>
  <div class="directory">${entries.map(([to,ic,tone,t,d])=>link(to,box(ic,tone)+`<span><b>${t}</b><span class="desc">${d}</span></span>`,'directory-item')).join('')}</div></details>`
 }
-function startButtons(running){
- if(draft.complete)return link('lesson',icon('tick',19)+'내 판단 다시 보기')
- if(running)return link('lesson',icon('play',18)+'이어서 연습하기')+`<small>${draft.step+1} / 5 · ${names[draft.step]}</small>`
- return act('begin:guided',icon('play',17)+'설명과 함께 시작하기')+act('begin:direct','바로 연습하기','direct')
+function startButtons(to){
+ const current=to==='startup'?run:draft
+ if(current.complete)return link(to,icon('tick',19)+'내 판단 다시 보기')
+ if(current.started)return link(to,icon('play',18)+'이어서 연습하기')+`<small>${current.step+1} / 5 · ${(to==='startup'?runCase.steps:names)[current.step]}</small>`
+ const action=to==='startup'?'runBegin':'begin'
+ return act(action+':guided',icon('play',17)+'설명과 함께 시작하기')+act(action+':direct','바로 연습하기','direct')
+}
+function caseTile(to){
+ const [name,t,subtitle,art,d]={
+  startup:['린 스타트업 · 약 5분',runCase.title,'앱 없이 작은 실험으로 수요를 확인해요.','<img alt="" src="running.webp">',run],
+  lesson:['쇼핑몰 · 약 5분','주문이 20% 늘었어요. 쿠폰을 또 줄까요?','남는 돈을 계산하며 쿠폰의 효과를 살펴봐요.','<img alt="" src="basket.webp">',draft],
+  review:['고객 상담 · 복습 3문제','문의가 16% 줄면 인력도 줄일까요?','문의 건수와 주문 수를 함께 읽어 봐요.',box('notebook','violet'),review]
+ }[to]
+ const status=d.complete||d.done?'다시 보기':d.started?`${d.step+1}단계 이어서 하기`:''
+ return link(to,`<span class="case-visual ${to}">${art}</span><span class="case-copy"><small>${status||name}</small><b>${t}</b><span class="desc">${subtitle}</span></span>`,'tile case-tile')
+}
+function cases(){
+ return `<div class="shell directory-page">${title('사례 연습','궁금한 상황을 골라 보세요. 연습을 시작한 뒤에도 쉬운 설명을 켜고 끌 수 있어요.')}
+ <div class="case-stack">${['startup','lesson'].map(to=>`<section class="panel case-row">
+ <div><img src="${to==='startup'?'running':'basket'}.webp" alt=""></div><div>
+ ${kicker(to==='startup'?'린 스타트업 · 약 5분':'쇼핑몰 · 약 5분')}
+ <h2>${to==='startup'?runCase.title:'주문이 20% 늘었어요. 쿠폰을 또 줄까요?'}</h2>
+ <p>${to==='startup'?'비슷한 속도로 뛸 친구를 찾는 사람이 얼마나 될지, 앱을 만들기 전에 확인해요.':'더 많이 팔아도 남는 돈은 줄 수 있어요. 직접 쿠폰 금액을 바꿔 보세요.'}</p>
+ <div class="start">${startButtons(to)}</div></div></section>`).join('')}
+ ${caseTile('review')}</div></div>`
 }
 function home(){
  const due=records.filter(x=>x.due&&x.due<=today()&&!x.result)
- const running=draft.started&&!draft.complete
  return `<div class="shell landing">
  ${due.length?link('records',icon('clock')+`오늘 돌아볼 기록이 ${due.length}개 있어요. <b>기록 보기</b>`,'reminder'):''}
  ${orientation()}
- <div class="hero"><div class="heroText">
- <div class="meta"><span class="label">${running?'이어서 연습':'오늘의 사례'}</span><span>${icon('clock',17)}약 5분</span><i></i><span>${icon('bars',17)}입문</span></div>
- <h1>주문이 <em>20%</em> 늘었어요.<br>쿠폰을 또 줄까요?</h1>
- <p>쿠폰을 준 주에는 주문이 500건에서 600건으로 늘었어요.<br>더 많이 팔면 가게에 남는 돈도 늘까요?</p>
- <div class="start">${startButtons(running)}</div>
- </div><img class="heroArt" src="basket.webp" alt="" fetchpriority="high"></div>
- <section><h2>사례에 나오는 말</h2>${conceptGrid()}</section>
- <section><h2>내 일에 적용해 보기</h2>${shortcuts()}</section></div>`
+ <div class="hero startup-hero"><div class="heroText">
+ <div class="meta"><span class="label">${run.started&&!run.complete?'이어서 연습':'린 스타트업 첫걸음'}</span><span>${icon('clock',17)}약 5분</span><i></i><span>${icon('bars',17)}입문</span></div>
+ <h1>러닝 모임 앱,<br><em>지금</em> 만들까요?</h1>
+ <p>10명 중 8명이 같이 뛰고 싶다고 했어요.<br>실제로 모임을 열면 몇 명이나 올까요?</p>
+ <div class="start">${startButtons('startup')}</div>
+ </div><img class="heroArt" src="running.webp" alt="" fetchpriority="high"></div>
+ <section><div class="row"><h2>다른 사례 둘러보기</h2>${link('cases','전체 사례 보기','plain')}</div><div class="grid2">${caseTile('lesson')}${caseTile('review')}</div></section>
+ <section><h2>사례로 배우는 스타트업 용어</h2>${conceptGrid(runTopics)}</section>
+ <section class="apply-work">${box('pen','mint')}<div><h2>내가 고민하는 일에도 써 볼까요?</h2><p>결정하기 전에 어떤 근거를 더 확인해야 할지 찾아보세요.</p></div>${link('check','내 업무 점검하기','btn white')}</section></div>`
 }
 function fields(key,label,placeholder='',type='text',obj=draft,max=450){
  const attr=`name="${key}" data-field="${key}" maxlength="${max}" placeholder="${placeholder}"`
@@ -291,9 +317,10 @@ function recordList(){
  const sorted=[...records].sort((a,b)=>Number(isDue(b))-Number(isDue(a)))
  const list=sorted.filter(a=>tab==='all'||(tab==='due'?isDue(a):tab==='later'?!isDue(a)&&!a.result:!!a.result))
  return `<div class="narrow list">${title('성장 기록','연습이나 업무 점검을 마칠 때 저장한 기록이 여기에 모여요. 기록을 누르면 나중에 실제 결과를 적을 수 있어요.')}
+ ${savedRun?`<div class="reminder">${link('startup','러닝 모임 연습 이어서 보기','plain')}${act('runClear','진행 기록 삭제','plain')}</div>`:''}
  ${saved?`<div class="reminder">${link('lesson','기획전 연습 이어서 보기','plain')}${act('clearDraft','진행 기록 삭제','plain')}</div>`:''}
  ${records.length?`<div class="pills filters">${[['all','전체'],['due','확인할 기록'],['later','예정·미정'],['done','회고 완료']].map(([k,t])=>act('tab:'+k,t,'pill',`aria-pressed="${k===tab}"`)).join('')}</div>`:''}
- ${list.length?list.map(r=>`<a href="#records/${r.id}" class="panel entry"><div class="row"><span class="eyebrow">${r.type==='work'?'내 업무 점검':'사례 연습'}</span><small>${dateText(r.date)}</small></div><h2>${esc(r.title)}</h2><p>${esc(r.action||r.after||data.grounds[r.ground])}</p><div class="row"><span class="status">${r.result?'회고 완료':isDue(r)?'돌아볼 때예요':r.due?'확인 예정':'날짜 미정'}</span><small>${r.due?'다시 볼 날짜 '+dateText(r.due):'자세히 보기'}</small></div></a>`).join(''):`<div class="empty panel">${box('notebook','mint')}<h2>${records.length?'이 분류에 기록이 없어요.':'첫 기록을 남겨 보세요.'}</h2><p>지금 고민 중인 일을 점검하거나 기획전 사례로 연습해 보세요.</p><div class="actions">${link('lesson','사례 연습','btn white')}${link('check','내 업무 점검')}</div></div>`}
+ ${list.length?list.map(r=>`<a href="#records/${r.id}" class="panel entry"><div class="row"><span class="eyebrow">${r.type==='work'?'내 업무 점검':'사례 연습'}</span><small>${dateText(r.date)}</small></div><h2>${esc(r.title)}</h2><p>${esc(r.action||r.after||data.grounds[r.ground])}</p><div class="row"><span class="status">${r.result?'회고 완료':isDue(r)?'돌아볼 때예요':r.due?'확인 예정':'날짜 미정'}</span><small>${r.due?'다시 볼 날짜 '+dateText(r.due):'자세히 보기'}</small></div></a>`).join(''):`<div class="empty panel">${box('notebook','mint')}<h2>${records.length?'이 분류에 기록이 없어요.':'첫 기록을 남겨 보세요.'}</h2><p>지금 고민 중인 일을 점검하거나 관심 있는 사례로 연습해 보세요.</p><div class="actions">${link('cases','사례 연습','btn white')}${link('check','내 업무 점검')}</div></div>`}
  <div class="below">${act('privacy','기록 저장 안내','plain')}</div></div>`
 }
 function isDue(r){return !!r.due&&r.due<=today()&&!r.result}
@@ -301,8 +328,8 @@ function detail(){
  if(!edit)return recordList()
  const a=edit
  return `<div class="narrow panel">${link('records','성장 기록 목록','plain')}${title(esc(a.title),dateText(a.date)+'에 남긴 기록')}
- ${a.type==='case'?comparison(a):`${fields('title','결정할 일','','text',a,95)}${fields('reason','처음 생각과 이유','','area',a)}`}
- ${a.type==='case'?fields('after','판단의 근거',data.grounds[a.ground]||'기억해 둘 점','area',a):fields('basis','확인할 근거','','text',a)}
+ ${a.type==='startup'?runningView.recap(a):a.type==='case'?comparison(a):`${fields('title','결정할 일','','text',a,95)}${fields('reason','처음 생각과 이유','','area',a)}`}
+ ${a.type==='startup'?(a.action===runCase.sampleAction?'<p class="hint">아래에 추천 실험을 적어 두었어요. 내 계획에 맞게 바꿔 보세요.</p>':'<h3>추천 실험</h3><p>'+runCase.sampleAction+'</p>'):a.type==='case'?fields('after','판단의 근거',data.grounds[a.ground]||'기억해 둘 점','area',a):fields('basis','확인할 근거','','text',a)}
  ${nextFields(a,'다음에 시도할 행동을 적어 보세요.')}
  <hr><h2>다시 살펴보기</h2>
  ${fields('result','실제로 해 본 일과 결과','예상과 달랐던 점이나 아직 시도하지 못한 이유를 적어 보세요.','area',a)}
@@ -310,13 +337,15 @@ function detail(){
  <p class="hint">결과를 작성해 저장하면 회고 완료로 표시해요.</p><div class="error" id="error" role="alert"></div>
  <div class="actions">${act('delete','기록 삭제','plain red')}${act('edit','변경 사항 저장')}</div></div>`
 }
-function dictionary(){return `<div class="shell dictionary">${title('개념 사전','궁금한 말을 눌러 보세요. 쉬운 예시부터 계산하는 방법까지 볼 수 있어요.')}${conceptGrid()}<section>${link('lesson',icon('play',18)+'기획전 사례로 연습하기')}</section></div>`}
+function dictionary(){return `<div class="shell dictionary">${title('개념 사전','궁금한 말을 눌러 쉬운 예시와 실제 쓰는 방법을 알아보세요.')}
+ <section><h2>스타트업의 첫 실험</h2>${conceptGrid(runTopics)}<div class="start">${link('startup',icon('play',18)+'러닝 모임 사례로 연습하기')}</div>${runningView.resources()}</section>
+ <section><h2>쇼핑몰의 할인 행사</h2>${conceptGrid()}<div class="start">${link('lesson',icon('play',18)+'기획전 사례로 연습하기')}</div></section></div>`}
 function render(newPage=false,focusKey=''){
  const top=window.scrollY
  const [section]=route.split('/')
  nav()
- main.classList.toggle('direct-mode',section==='lesson'&&!guided())
- const views={home,lesson,review:revision,concepts:dictionary,records:edit?detail:recordList,check}
+ main.classList.toggle('direct-mode',['lesson','startup'].includes(section)&&!guided())
+ const views={home,cases,startup,lesson,review:revision,concepts:dictionary,records:edit?detail:recordList,check}
  main.innerHTML=(Object.hasOwn(views,section)?views[section]:home)()
  document.title=edit?'성장 기록 · Working Lab':(main.querySelector('h1')?.innerText.replaceAll('\n',' ')||'비즈니스 학습 공간')+' · Working Lab'
  if(newPage){main.focus({preventScroll:true});window.scrollTo(0,0)}
@@ -328,6 +357,7 @@ function changePage(){
  if(route==='content'){route='home'}
  const match=records.find(x=>route==='records/'+x.id)
  edit=match?{...match}:null
+ if(route==='startup'){run.started=true;syncRun()}
  if(route==='lesson'){draft.started=true;sync()}
  render(true)
 }
@@ -358,8 +388,9 @@ document.addEventListener('input',e=>{
  const a=e.target,k=a.dataset.field
  if(a.dataset.math)return math(a)
  if(!k)return
- const obj=edit||(route==='check'?work:draft)
+ const obj=edit||(route==='check'?work:activeLesson())
  obj[k]=a.value
+ if(obj===run)syncRun()
  if(obj===draft){
   if(k==='after'&&draft.final!=null)$('#compare').innerHTML=judged()
   sync()
@@ -367,6 +398,11 @@ document.addEventListener('input',e=>{
 })
 document.addEventListener('toggle',e=>{if(['mix','growth'].includes(e.target.id)&&e.target.isConnected){draft[e.target.id]=e.target.open;sync()}},true)
 document.addEventListener('change',e=>{
+ if(e.target.id==='saveRun'){
+  const on=e.target.checked
+  if(persist(records,saved,on?run:null))notify(on?'이 브라우저에서 러닝 모임 연습을 이어서 할 수 있어요.':'러닝 모임 진행 저장을 껐어요. 지금 연습은 계속할 수 있어요.')
+  else e.target.checked=!on
+ }
  if(e.target.id==='autosave'){
   const on=e.target.checked
   if(persist(records,on?draft:null))notify(on?'이 브라우저에서 이어서 할 수 있어요.':'저장된 진행 내용을 지웠어요. 지금 연습은 계속할 수 있어요.')
@@ -403,27 +439,56 @@ function showWork(save){
   tab='all';work={};location.hash='records';notify('이 브라우저에 기록을 저장했어요.')
  }else popup('내 판단 정리',paragraph(esc(work.title),esc(work.reason))+paragraph('확인할 근거',esc(basis))+paragraph('다음 행동',esc(work.action))+`<p>다시 볼 날짜 · ${dateText(work.due)}</p><div class="actions">${act('close','확인했어요')}</div>`)
 }
+function handleRun(action,mode){
+ if(action==='runBegin'){run.guided=mode==='guided';location.hash='startup';return}
+ if(action==='runReset'||action==='runClear')return confirmBox('러닝 모임 연습을 처음부터 할까요?','진행 중인 러닝 모임 답만 지워요. 쇼핑몰 연습과 마친 기록은 그대로 남아요.','runRetry','진행 내용 지우기')
+ if(action==='runRetry'){
+  if(savedRun&&!persist(records,saved,null))return
+  modal.close()
+  run={...newRun(),guided:run.guided,started:route==='startup'}
+  render(true);return
+ }
+ if(action==='runLate'){run.complete=false;render(true);return}
+ if(action==='runPrev'){run.step=Math.max(0,run.step-1);syncRun();render(true);return}
+ if(!answered(run)){
+  return error(['먼저 해 보고 싶은 일을 하나 골라 주세요.','민지에게 할 질문을 하나 골라 주세요.','누구를 셀지 정해 주세요.','결과를 보고 알 수 있는 사실을 골라 주세요.','다음 주에 할 일을 하나 골라 주세요.'][run.step])
+ }
+ if(action==='runNext'&&run.step<steps.length-1){run.step++;syncRun();render(true);return}
+ if((action==='runSave'||action==='runDone')&&run.step===steps.length-1){
+  const save=action==='runSave'
+  if(save&&!validDate())return
+  const record=save?{...run,type:'startup',id:id(),date:today(),title:runCase.title,action:run.action?.trim()||runCase.sampleAction}:null
+  if((save||savedRun)&&!persist(save?[record,...records]:records,saved,null))return
+  run={...run,complete:true,logged:save,logId:record?.id}
+  if(save)tab='all'
+  render(true)
+ }
+}
+
 document.addEventListener('click',e=>{
  if(e.target.closest('.skip')){e.preventDefault();main.focus();return}
  const t=e.target.closest('[data-do]');if(!t)return
  const key=t.dataset.do,[a,b,i]=key.split(':')
+ if(a.startsWith('run'))return handleRun(a,b)
  if(a==='begin'){draft.guided=b==='guided';location.hash='lesson';return}
  if(a==='guide'){
-  draft.guided=!guided()
+  activeLesson().guided=!guided()
   t.setAttribute('aria-checked',String(guided()))
   main.classList.toggle('direct-mode',!guided())
-  sync()
+  if(route==='startup')syncRun();else sync()
   return
  }
  if(a==='close')return modal.close()
- if(a==='privacy')return popup('기록 저장 안내','<p>계정 없이 연습할 수 있어요. 진행 저장을 켜면 작성 중인 기획전 사례를, 기록 저장을 누르면 해당 기록을 현재 브라우저에 보관해요. 개인 입력은 외부로 보내지 않아요.</p><p>저장하지 않은 내용은 새로고침하면 사라져요. 저장한 내용도 다른 브라우저에 동기화되지 않으며, 사이트 데이터를 지우면 삭제돼요. 공용 기기에서는 저장하지 마세요.</p><p>저장한 항목은 성장 기록에서 하나씩 삭제할 수 있어요. 업무 점검에는 개인 정보나 회사 내부 수치를 입력하지 마세요.</p>')
+ if(a==='privacy')return popup('기록 저장 안내','<p>계정 없이 연습할 수 있어요. 진행 저장을 켜면 사례별로 이어서 연습할 수 있어요. 마칠 때 기록 저장을 누르면 선택과 계획이 성장 기록에 남아요. 모두 지금 쓰는 브라우저에만 저장해요.</p><p>저장하지 않은 내용은 새로고침하면 사라져요. 저장한 내용도 다른 브라우저에 동기화되지 않으며, 사이트 데이터를 지우면 삭제돼요. 공용 기기에서는 저장하지 마세요.</p><p>저장한 항목은 성장 기록에서 하나씩 삭제할 수 있어요. 업무 점검에는 개인 정보나 회사 내부 수치를 입력하지 마세요.</p>')
  if(a==='concept')return conceptDetail(b)
  if(a==='pick'){
   if(route==='lesson'&&draft.step===2&&$('#mathError')?.textContent){error('먼저 쿠폰과 주문 수를 확인해 주세요.');return}
-  if(route==='review'){review[b]=+i;review.done=false}
+  if(route==='startup'){run[b]=+i;syncRun()}
+  else if(route==='review'){review[b]=+i;review.done=false}
   else if(route==='check'){if(b==='topic'&&work.topic!==+i)work.missing=null;work[b]=+i}
   else {draft[b]=+i;sync()}
   render(false,key)
+  if(route==='startup')$('.run-reply')?.scrollIntoView({block:'nearest'})
   return
  }
  if(a==='lens'){draft.lens=+b;if(!draft.visited.includes(+b))draft.visited.push(+b);sync();render(false,key);return}
@@ -448,6 +513,7 @@ document.addEventListener('click',e=>{
  if(a==='deleteYes'){
   if(!persist(records.filter(x=>x.id!==edit.id)))return
   if(edit.id===draft.logId)draft=fresh()
+  if(edit.id===run.logId)run=newRun()
   edit=null;modal.close();location.hash='records';notify('기록을 삭제했어요.');return
  }
  if(a==='edit'){
@@ -455,6 +521,7 @@ document.addEventListener('click',e=>{
   if(!edit.title.trim()||!edit.action?.trim()||edit.type==='work'&&(!edit.basis?.trim()||!edit.reason?.trim()))return error('결정할 일과 근거, 다음 행동을 남겨 주세요.')
   if(!validDate())return
   if(persist(records.map(x=>x.id===edit.id?{...edit,result:edit.result?.trim(),changed:today()}:x))){
+   if(edit.id===run.logId)run={...run,action:edit.action,due:edit.due}
    if(edit.id===draft.logId)draft={...draft,after:edit.after,action:edit.action}
    tab='all';location.hash='records';notify('기록을 수정했어요.')
   }return
