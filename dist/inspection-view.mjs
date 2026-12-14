@@ -1,3 +1,4 @@
+import {firstSteps} from './first-steps.mjs'
 import {inspectionCase as item,stages,options,samples,actions,flags,checks,human,machine,goal,accuracy,replay,excess,recommendation} from './inspection.mjs'
 
 // The shoe and label belong to one listing. Keep the actual size as selectable text.
@@ -38,6 +39,7 @@ const before=[
 function first(s,a){
  return `<h1>검수 시간이 절반으로 줄었어요.<br>자동 검수를 확대할까요?</h1>
  <p>온라인 쇼핑몰에서 운동화를 판매하기 전, 상품 정보가 실제 제품과 맞는지 확인하는 일을 맡았어요. 같은 상품 1,000건을 두 방식으로 검수해 봤어요.</p>
+ ${s.guided?firstSteps('inspection') :''}
  <div class="iq-bench"><div><b>상품 1,000건에 든 작업 시간</b>
  ${bar('사람이 검수',human.minutes)}${bar('자동 검수',machine.minutes,'iq-fast')}
  <p>자료 준비와 결과 처리까지 포함한 시간이에요.</p></div>${shoe()}</div>

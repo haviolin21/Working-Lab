@@ -37,14 +37,14 @@ function phase(i,k,pair={}){
  const {draft,saved}=pair,s=draft||saved
  if(!s||!(saved||s.step||started[i](s,k)))return {level:0,label:''}
  const complete=s.step===(i?3:4),locked=!!saved&&same(s,saved)
- return {level:complete?2:1,step:s.step,locked,label:complete?(locked?'저장 완료':'작성 완료'):(locked?'진행 저장':'진행 중')}
+ return {level:complete?2:1,touched:pair.touched||0,step:s.step,locked,label:complete?(locked?'저장 완료':'작성 완료'):(locked?'진행 저장':'진행 중')}
 }
 export function projectState(k,controllers=[],preferred){
  const list=courses.map(([id,name,question,product,icon],i)=>{
   let status,url=id+'/'+k
   if(i===0){
    const methodsForCase=methodKeys.map(method=>({...phase(i,k,controllers[0]?.snapshot(k,method)),method}))
-   status=methodsForCase.sort((a,b)=>b.level-a.level||Number(b.method===preferred)-Number(a.method===preferred)||Number(b.locked)-Number(a.locked))[0]
+   status=methodsForCase.sort((a,b)=>b.level-a.level||b.touched-a.touched||Number(b.method===preferred)-Number(a.method===preferred)||Number(b.locked)-Number(a.locked))[0]
    url=status.level?methodRoute(k,status.method):methodHome(k)
   }else status=phase(i,k,controllers[i]?.snapshot(k))
   const chapter=i===0&&status.step===0?methods[status.method].name:chapterNames[i][status.step]||name
@@ -54,13 +54,16 @@ export function projectState(k,controllers=[],preferred){
  const done=list.filter(v=>v.level===2).length
  const savedCount=list.filter(v=>v.level===2&&v.locked).length
  const last=list.findLastIndex(v=>v.level>0)
- const next=list.findLast(v=>v.level===1)||list.slice(last+1).find(v=>!v.level)||list.find(v=>!v.level)
- return {k,list,done,savedCount,next,last}
+ const unfinished=list.filter(v=>v.level===1).sort((a,b)=>b.touched-a.touched||b.index-a.index)
+ const next=unfinished[0]||list.slice(last+1).find(v=>!v.level)||list.find(v=>!v.level)
+ const touched=unfinished[0]?.touched??Math.max(0,...list.map(v=>v.touched||0))
+ return {k,list,done,savedCount,next,last,touched}
 }
 export function selectedProject(controllers,requested,preferred={}){
  if(storyKeys.includes(requested))return projectState(requested,controllers,preferred[requested])
  const states=storyKeys.map(k=>projectState(k,controllers,preferred[k]))
- return states.find(s=>s.list.some(v=>v.level===1))||states.find(s=>s.last>=0)||states[0]
+ states.sort((a,b)=>b.touched-a.touched)
+ return states.find(s=>s.next?.level===1)||states.find(s=>s.last>=0)||states[0]
 }
 function steps({k,list},ui,current){
  const {icon,link}=ui

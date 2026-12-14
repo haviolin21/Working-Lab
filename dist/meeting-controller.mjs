@@ -1,10 +1,12 @@
+import {progressFor} from './progress.mjs'
 import {start,restore,meetingKey,stages,examples,minutesText,ready,choices} from './meeting.mjs'
 import {meetingView} from './meeting-view.mjs'
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
 export function meetingPractice({ui,render,notify,modal,confirmBox,popup,experiment}){
+ const progress=progressFor(ui)
  let draft=null,final=null,archive=false,pending=null
  try{
-  const data=JSON.parse(localStorage.getItem(meetingKey))
+  const data=progress.read(meetingKey)
   const d=restore(data?.draft),f=restore(data?.final)
   if(d&&d.step<5)draft=d
   if(f?.step===5)final=f
@@ -15,8 +17,8 @@ export function meetingPractice({ui,render,notify,modal,confirmBox,popup,experim
  const status=()=>m.step===5?'회의록 보기':m.step||m.opening>=0?'회의 이어가기':'회의 시작하기'
  function persist(d,f){
   try{
-   if(!d&&!f)localStorage.removeItem(meetingKey)
-   else localStorage.setItem(meetingKey,JSON.stringify({draft:d,final:f}))
+   if(!d&&!f)progress.remove(meetingKey)
+   else progress.write(meetingKey,{draft:d,final:f})
    draft=d;final=f
    return true
   }catch{notify('이 브라우저에 저장하지 못했어요. 이 탭에서 계속할 수 있어요.');return false}
@@ -37,6 +39,7 @@ export function meetingPractice({ui,render,notify,modal,confirmBox,popup,experim
   if(k==='reply'&&i>=0&&i<3&&m.answers[i]>=0)m.spoken[i]=el.value.slice(0,240)
   else if(k==='memo'&&m.step===4)m.memo=el.value.slice(0,420)
   else return
+  progress.touch(meetingKey)
   const save=document.querySelector('[data-do="mt:save"]')
   if(save){save.disabled=saved();save.textContent=save.disabled?'진도 저장됨':'진행 저장'}
   const note=document.querySelector('.mt-status')
@@ -102,8 +105,8 @@ export function meetingPractice({ui,render,notify,modal,confirmBox,popup,experim
    if(persist(null,structuredClone(m))){render(false);notify('성장 기록에 회의록을 저장했어요.')}
    return
   }
-  if(k==='back'&&m.step>0){m.step--;return render(true)}
-  if(k==='next'&&ready(m)){m.step++;return render(true)}
+  if(k==='back'&&m.step>0){m.step--;progress.touch(meetingKey);return render(true)}
+  if(k==='next'&&ready(m)){m.step++;progress.touch(meetingKey);return render(true)}
   const n=Number(arg)
   if(!Number.isInteger(n)||n<0)return
   if(!m.step&&k==='source'){
@@ -115,8 +118,13 @@ export function meetingPractice({ui,render,notify,modal,confirmBox,popup,experim
   else if(!m.step&&k==='opening'&&n<3)m.opening=n
   else if(m.step===4&&['plan','owner','date'].includes(k)&&n<(k==='plan'?5:3))m[k]=n
   else return
+  progress.touch(meetingKey)
   render(false,'mt:'+k+':'+arg)
   document.querySelector('#mt-feedback')?.scrollIntoView?.({block:'nearest'})
  }
- return {page,status,click,reviewDraft,records,input,hasNotes:()=>!!(draft||final)}
+ function resume(){
+  if(m.step>=5||m.opening<0)return null
+  return {url:'meeting',name:'실무 회의와 설득',stage:stages[m.step]+(m.step>0&&m.step<4?' 담당자의 질문':''),action:'회의 이어가기',saved:saved(),touched:progress.time(meetingKey)}
+ }
+ return {page,status,resume,click,reviewDraft,records,input,hasNotes:()=>!!(draft||final)}
 }

@@ -1,3 +1,4 @@
+import {progressFor} from './progress.mjs'
 import {goals,baseline,goalDraft,restoreGoal,goalKey,goalPage} from './goals.mjs'
 import {storyKeys,stories} from './discovery.mjs'
 import {methods} from './sources.mjs'
@@ -31,11 +32,13 @@ function fieldPage(v,saved,{link,icon,act,esc}){
  <small class="idea-caption">한 장을 계속 고쳐 쓰는 노트예요. 저장하면 이 브라우저의 성장 기록에 남고 이전 내용을 덮어써요. 사례 진도와 별도로 관리해요.</small></section></div>`
 }
 export function planning({ui,ideas,render,modal,notify,confirmBox}){
+ const progress=progressFor(ui)
  const {link,icon,act,esc}=ui
  const saved={},drafts={}
  let k='startup',source=null
  for(const key of storyKeys){
-  const raw=read(goalKey(key))
+  let raw
+  try{raw=progress.read(goalKey(key))}catch{}
   const v=restoreGoal(key,raw)
   if(v.step===3||raw?.inProgress===true)saved[key]=v
  }
@@ -57,6 +60,7 @@ export function planning({ui,ideas,render,modal,notify,confirmBox}){
   if(el){el.textContent=t;el.scrollIntoView?.({block:'nearest'})}
  }
  function input(t){
+  if(t.dataset.goal)progress.touch(goalKey(k))
   const {goal,fieldnote}=t.dataset
   if(['action','objective','why'].includes(goal)&&drafts[k]){
    drafts[k][goal]=t.value
@@ -74,8 +78,9 @@ export function planning({ui,ideas,render,modal,notify,confirmBox}){
  }
  function persist(key,v){
   try{
-   if(v)localStorage.setItem(key,JSON.stringify(v))
-   else localStorage.removeItem(key)
+   if(v&&key===fieldKey)localStorage.setItem(key,JSON.stringify(v))
+   else if(v)progress.write(key,v)
+   else progress.remove(key)
    return true
   }catch{notify('기록을 변경하지 못했어요. 브라우저 저장 설정을 확인해 주세요.');return false}
  }
@@ -94,6 +99,7 @@ export function planning({ui,ideas,render,modal,notify,confirmBox}){
   }
  }
  function click(action,arg){
+  if(!['reset','delete','restore','load','copy','save'].includes(action))progress.touch(goalKey(k))
   const s=drafts[k],g=goals[k],n=Number(arg)
   const focus='goal:'+action+(arg==null?'':':'+arg)
   if(['reset','delete'].includes(action)&&storyKeys.includes(arg)){
@@ -150,5 +156,5 @@ export function planning({ui,ideas,render,modal,notify,confirmBox}){
   const v=drafts[key]?.step===3?drafts[key]:saved[key]
   return v?.step===3?structuredClone(v):null
  }
- return {snapshot:key=>({draft:drafts[key],saved:saved[key]}),page,fieldPageView,fieldClick,input,click,records,hasNotes,forStrategy}
+ return {snapshot:key=>({touched:progress.time(goalKey(key)),draft:drafts[key],saved:saved[key]}),page,fieldPageView,fieldClick,input,click,records,hasNotes,forStrategy}
 }

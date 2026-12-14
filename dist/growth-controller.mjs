@@ -1,3 +1,4 @@
+import {progressFor} from './progress.mjs'
 import {saveText} from './course-button.mjs'
 import {storyKeys,stories} from './discovery.mjs'
 import {chapters,selection,freshGrowth,growthKey,restoreGrowth} from './growth-lab.mjs'
@@ -5,12 +6,13 @@ import {fromMemo,briefing} from './priority.mjs'
 import {growthView,nextPrompt,textMemo,meeting,memoOrigin} from './growth-view.mjs'
 
 export function growthPractice({ui,render,illustration,strategies,modal,confirmBox,popup,notify}){
+ const progress=progressFor(ui)
  const {act,link,icon,esc}=ui
  const drafts={},saved={}
  let k=storyKeys[0]
  for(const key of storyKeys){
   try{
-   const value=restoreGrowth(key,JSON.parse(localStorage.getItem(growthKey(key))))
+   const value=restoreGrowth(key,progress.read(growthKey(key)))
    if(value){saved[key]=value;drafts[key]=structuredClone(value)}
   }catch{}
  }
@@ -22,6 +24,7 @@ export function growthPractice({ui,render,illustration,strategies,modal,confirmB
   return growthView(k,drafts[k],drafts,saved[k],ui,illustration,strategies.forGrowth(k))
  }
  function input(t){
+  progress.touch(growthKey(k))
   const s=drafts[k],field=t.dataset.grow
   if(s?.step!==3||!['action','reason'].includes(field))return
   selection(s)[field]=t.value
@@ -42,8 +45,8 @@ export function growthPractice({ui,render,illustration,strategies,modal,confirmB
  }
  function persist(key,s){
   try{
-   if(s)localStorage.setItem(growthKey(key),JSON.stringify(s))
-   else localStorage.removeItem(growthKey(key))
+   if(s)progress.write(growthKey(key),s)
+   else progress.remove(growthKey(key))
    return true
   }catch{
    notify('브라우저의 저장 설정을 확인해 주세요. 이 화면에 쓴 내용은 그대로 남아 있어요.')
@@ -59,6 +62,7 @@ export function growthPractice({ui,render,illustration,strategies,modal,confirmB
   }
  }
  function click(action,arg){
+  if(!['reset','delete','restore','load','copy','save'].includes(action))progress.touch(growthKey(k))
   const s=drafts[k],n=Number(arg),focus='grow:'+action+(arg!==undefined?':'+arg:'')
   if(action==='reset'&&storyKeys.includes(arg)){
    return confirmBox(stories[arg].title+' 성장 실습을 지울까요?','이 사례에서 고른 답과 저장한 성장 메모를 지워요. 앞서 작성한 목표와 실행 계획은 유지돼요.','grow:delete:'+arg,'성장 실습 초기화')
@@ -127,5 +131,5 @@ export function growthPractice({ui,render,illustration,strategies,modal,confirmB
   const selected=drafts[key]?.step===3?drafts[key]:saved[key]
   return fromMemo(key,selected)
  }
- return {snapshot:key=>({draft:drafts[key],saved:saved[key]}),page,click,input,records,hasNotes,forPriority}
+ return {snapshot:key=>({touched:progress.time(growthKey(key)),draft:drafts[key],saved:saved[key]}),page,click,input,records,hasNotes,forPriority}
 }

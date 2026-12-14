@@ -1,3 +1,6 @@
+import {progressFor} from './progress.mjs'
+import {firstSteps,methodsByCase} from './first-steps.mjs'
+import {trialNote} from './trial-explainer.mjs'
 import {meetingPractice} from './meeting-controller.mjs'
 import {experimentPractice} from './experiment-controller.mjs'
 import {reportPractice} from './report-controller.mjs'
@@ -94,7 +97,7 @@ function examplePopup(key){
 function orientation(canRevisit=false){
  const entries=[
   ['roadmap','route','mint','학습 로드맵','기본 사례 세 가지와 아이디어 발굴부터 회고까지 이어지는 프로젝트를 한눈에 살펴봐요.'],
-  ['cases','play','mint','사례 탐색','쉬운 예시로 개념을 익힌 뒤, 러닝 모임, 쇼핑몰 쿠폰, 고객 문의, 상품 검수, 보고서 검토, 실험 설계 사례에서 직접 결정해 봐요.'],
+  ['cases','play','mint','사례 탐색','쉬운 예시로 개념을 익힌 뒤, 러닝 모임, 쇼핑몰 쿠폰, 고객 문의, 상품 검수, 보고서 검토, 실험 설계, 실무 회의 사례에서 직접 결정해 봐요.'],
   ['concepts','book','blue','개념 사전','낯선 말이 나오면 쉬운 예시로 뜻을 알아봐요.'],
   ['check','pen','violet','내 업무 점검','방금 배운 사례나 가상 업무로 연습해요. 내 고민도 적어 볼 수 있어요.'],
   ['records','notebook','peach','성장 기록','저장해 둔 생각을 다시 읽고 실제로 어떻게 됐는지 적어요.']
@@ -106,8 +109,9 @@ function orientation(canRevisit=false){
  <div class="directory">${entries.map(([to,ic,tone,t,d])=>link(to,box(ic,tone)+`<span><b>${t}</b><span class="desc">${d}</span></span>`,'directory-item')).join('')}</div></details>`
 }
 function home(){
- const recent=project(recentKey)
- return dashboard(courseModel(),records,{...ui,orientation,intro:route==='home/intro',lastProjectStep,resumeProject:recent.last>=0?recent:project('')})
+ const advanced=[inspection,experimentLab,meetingLab,reportLab].map(c=>c.resume()).filter(Boolean).sort((a,b)=>b.touched-a.touched)[0]
+ return dashboard(courseModel(),records,{...ui,orientation,advanced,trialScreen:trial.pick>=0?trial.lastScreen:null,
+  trialReviewed:trial.review>=0,intro:route==='home/intro',resumeProject:project('')})
 }
 const courseModel=()=>overview(state,records,today())
 let caseFilters={},mapKey=''
@@ -249,7 +253,7 @@ const growthLab=growthPractice({ui,illustration,render,strategies,modal,popup,co
 const priorityLab=priorityPractice({ui,render,growthLab,modal,popup,confirmBox,notify})
 const retroLab=retrospective({ui,render,priorityLab,modal,popup,confirmBox,notify})
 const controllers=[ideas,plans,strategies,growthLab,priorityLab,retroLab]
-let projectKey='',recentKey='',lastProjectStep='',trial=quickStart()
+let projectKey='',trial=quickStart()
 const preferred={}
 function project(key=projectKey){return selectedProject(controllers,key,preferred)}
 function tryPage(){
@@ -339,7 +343,8 @@ function learn(){
  return `<div class="narrow panel primer">
  <div class="row"><small>${p.caseName} · 개념 먼저</small>${link('cases','사례 목록','plain')}</div>
  ${purpose(key,scratch.view??0,ui)}
- <details class="extra-primer" ${scratch.extra?'open':''}><summary>${icon('book',18)} ${p.name} · 쉬운 예시로 이해하기</summary>
+ <aside class="wl-method"><b>${methodsByCase[key][0]}</b><p>${methodsByCase[key][1]}</p></aside>
+ <details class="extra-primer" ${scratch.extra?'open':''}><summary>${icon('book',18)} ${key==='lesson'?'쿠키 판매로 연습하기':p.name+' · 쉬운 예시로 이해하기'}</summary>
  <section class="first-example"><div class="eyebrow">${icon(p.icon,19)}${p.name}</div>
  <h2>${p.title}</h2>${exampleBody(key,icon)}${warmFigure(key,scratch)}</section>
  <section class="warmup">${kicker(icon('pen',17)+'가볍게 확인하기 · 선택')}${quizBlock(key,'warm',revisit?scratch:s,revisit?'practice':'pick')}</section>
@@ -395,7 +400,8 @@ function exercise(){
  ${road(key,s)}
  <article class="panel ${solo?'mission':hint?'hint-stage':''}">
  <div class="row subline"><span class="step-tag">${s.short?['행동 선택','판단 근거','결과 비교'][s.part]:c.groups[s.step]+(group.length>1?' ('+(s.part+1)+'/'+group.length+')':'')}</span>${solo?(field==='impact'?'선택과 결과 비교':'힌트 없이 도전'):hint?'필요할 때만 힌트를 열어 보세요':helpFor(key,field)}</div>
- ${s.fromTrial&&field==='unit'?'<p class="q-carried">체험에서 고른 첫 판단과 두 문제의 답을 가져왔어요. 이제 할인액을 바꿔 봐요.</p>':''}
+ ${s.fromTrial&&field==='unit'?'<p class="q-carried">체험에서 고른 첫 판단과 두 문제의 답을 가져왔어요. 이번에는 할인액만 바꿔 볼게요.</p>'+trialNote(s):''}
+ ${field==='final'&&key==='lesson'?trialNote(s):''}
  ${content}${practiceFigure(key,field,s,scratch)}<div class="error" role="alert" id="error"></div>
  <div class="actions advance-dock">${first||s.short&&field==='plan'?link('cases','사례 목록','btn white'):act('previous','이전','btn white')}
  ${act('advance',forwardText[field])}</div></article>
@@ -487,6 +493,7 @@ function complete(key,s){
  ${s.logged?(s.memo?`<p>${esc(s.memo)}</p>`:''):fields('memo','판단을 바꾸거나 유지한 이유 <small>선택</small>','어떤 사실이 내 결정에 가장 큰 영향을 줬나요?','area',s,260)}</section>
  <div class="save-result">${s.logged?link('records/'+s.logId,'저장된 기록 보기','btn white'):act('logCase','학습 기록 저장','btn white')}<span>${s.logged?'선택과 근거를 저장했어요.':saved[key]?'진행 저장이 켜져 있어요. 학습 기록을 저장하면 답과 이유를 성장 기록에 남겨요.':'저장하면 이 브라우저에서 다시 볼 수 있어요.'}</span></div>
  ${takeaway(key,s)}
+ ${firstSteps(key)}
  <div class="recompare">${act('recompare',icon('redo',17)+'결과 다시 비교하기','plain')}${s.short?act('basics:'+key,'기초부터 연습하기','plain'):''}</div>
  ${finalReview(key,s)}${retry}${progressNote(key,s)}
  ${key==='startup'?resources():''}
@@ -702,15 +709,14 @@ function changePage(){
   const canReturn=route.startsWith('reports/')||route==='roadmap'||['discovery','goals','fieldnote','strategy','growth','priority','retro'].includes(route.split('/')[0])||keys.includes(route)||route.startsWith('learn/')&&keys.includes(route.slice(6))
   returnRoute=['experiment','inspection','meeting'].includes(route.split('/')[0])?route.split('/')[0]:canReturn?route:''
  }
- const inTrial=route.split('/')[0]==='try'
  route=location.hash.slice(1)||'home'
  const [area,story,method]=route.split('/')
  if(route==='meeting/draft')meetingLab.reviewDraft()
  if(route==='experiment/draft')experimentLab.reviewDraft()
  if(route==='inspection/draft')inspection.reviewDraft()
  if(area==='try'){
-  if(!inTrial)trial=quickStart()
   const step=trialPage(trial,story),target=step?'try/'+step:'try'
+  trial.lastScreen=step
   if(route!==target){
    route=target
    if(typeof history!=='undefined')history.replaceState(null,'','#'+route)
@@ -718,7 +724,7 @@ function changePage(){
  }
  if(courses.some(c=>c[0]===area)){
   const key=story==='methods'?method:story
-  if(keys.includes(key)){projectKey=key;recentKey=key;lastProjectStep=area}
+  if(keys.includes(key))projectKey=key
   if(area==='discovery'&&keys.includes(story))preferred[story]=methodKeys.includes(method)?method:'interview'
   if(!story&&area!=='discovery'&&keys.includes(projectKey))route=area+'/'+projectKey
  }
@@ -736,11 +742,10 @@ function changePage(){
  edit=match?{...match}:null
  scratch={}
  if(keys.includes(route)){
-  lastProjectStep=''
   mapKey=''
   const s=state(route)
   if(!s.session)s.session=id()
-  s.started=true;s.touched=Date.now();sync()
+  s.started=true;sync()
  }
  render(true)
 }
@@ -798,6 +803,7 @@ document.addEventListener('input',e=>{
  if(!f)return
  clearError()
  const obj=edit||(route==='check'?work:state(route))
+ if(keys.includes(route))obj.touched=progressFor(ui).tick()
  obj[f]=t.value
  if(obj===work&&['title','reason'].includes(f)){
   work.override=null;work.courseHintCleared=true
@@ -848,6 +854,7 @@ document.addEventListener('click',e=>{
  const t=e.target.closest('[data-do]');if(!t)return
  const idKey=t.dataset.do,[a,b,i]=idKey.split(':')
  const key=activeKey(),s=state(key)
+ if(s&&keys.includes(route)&&['pick','advance','previous','lab','answer'].includes(a))s.touched=progressFor(ui).tick()
  if(a==='quick'&&route.split('/')[0]==='try'){
   const step=trialPage(trial,route.split('/')[1])
   if(b==='continue'&&step==='summary'){
@@ -855,6 +862,9 @@ document.addEventListener('click',e=>{
    if(it.active||it.done){location.hash=it.destination;return}
    draft.first=trial.pick
    draft.fromTrial=true
+   draft.touched=progressFor(ui).tick()
+   if(trial.review>=0)draft.trialReview=trial.review
+   else delete draft.trialReview
    for(const f of ['conversion','mixCheck']){
     for(const choice of trial.probe.tried[f])answer(draft,f,choice)
     answer(draft,f,trial.probe[f])
@@ -864,10 +874,30 @@ document.addEventListener('click',e=>{
    return
   }
   if(step){
+   if(b==='week'&&step==='mix'&&Number.isInteger(trial.probe.mixCheck)&&['0','1'].includes(i)){
+    trial.week=Number(i)
+    return render(false,idKey)
+   }
+   if(b==='review'&&step==='summary'&&['0','1','2'].includes(i)){
+    trial.review=Number(i)
+    render(false,idKey)
+    $('.wl-decision')?.scrollIntoView?.({block:'nearest'})
+    return
+   }
+   if(b==='retry'&&i===probeField(step)&&Number.isInteger(trial.probe[i])){
+    const previous=trial.probe[i]
+    delete trial.probe[i]
+    trial.review=-1
+    render(false,'quick:'+i+':'+previous)
+    $('#q-ask')?.scrollIntoView?.({block:'center'})
+    return
+   }
    if(b!==probeField(step)||!books.lesson[b].options[Number(i)])return
+   if(trial.probe[b]!==Number(i))trial.review=-1
+   if(b==='mixCheck')trial.week=1
    answer(trial.probe,b,Number(i))
    render(false,idKey)
-   $('.q-explain')?.scrollIntoView?.({block:'nearest'})
+   $('.q-explain .q-meaning')?.scrollIntoView?.({block:'nearest'})
    return
   }
   const last=trial.pick

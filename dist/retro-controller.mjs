@@ -1,14 +1,16 @@
+import {progressFor} from './progress.mjs'
 import {storyKeys,stories} from './discovery.mjs'
 import {retroKey,freshRetro,restoreRetro,sameSource,facts,steps,reportText,decision} from './retro.mjs'
 import {retroView} from './retro-view.mjs'
 
 export function retrospective({ui,render,priorityLab,confirmBox,popup,modal,notify}){
+ const progress=progressFor(ui)
  const {icon,esc,act,link}=ui
  const drafts={},saved={}
  let k=storyKeys[0]
  for(const key of storyKeys){
   try{
-   const old=restoreRetro(key,JSON.parse(localStorage.getItem(retroKey(key))))
+   const old=restoreRetro(key,progress.read(retroKey(key)))
    if(old){saved[key]=old;drafts[key]=structuredClone(old)}
   }catch{}
  }
@@ -22,6 +24,7 @@ export function retrospective({ui,render,priorityLab,confirmBox,popup,modal,noti
   return retroView(k,drafts[k],drafts,saved[k],current,ui)
  }
  function input(t){
+  progress.touch(retroKey(k))
   const s=drafts[k],field=t.dataset.retro
   if(s?.step!==2)return
   if(field==='note'&&s.choice>=0)s.notes[s.choice]=t.value
@@ -49,12 +52,13 @@ export function retrospective({ui,render,priorityLab,confirmBox,popup,modal,noti
  }
  function persist(key,s){
   try{
-   if(s)localStorage.setItem(retroKey(key),JSON.stringify(s))
-   else localStorage.removeItem(retroKey(key))
+   if(s)progress.write(retroKey(key),s)
+   else progress.remove(retroKey(key))
    return true
   }catch{notify('저장하지 못했어요. 브라우저 저장 설정을 확인해 주세요. 작성한 내용은 화면에 남아 있어요.');return false}
  }
  function click(action,arg){
+  if(!['reset','delete','restore','load','copy','save'].includes(action))progress.touch(retroKey(k))
   const s=drafts[k],n=Number(arg),focus='rt:'+action+(arg!==undefined?':'+arg:'')
   if(action==='reset'&&storyKeys.includes(arg))return confirmBox(stories[arg].title+' 회고를 처음부터 할까요?','이 사례의 회고와 저장본만 지워요. 우선순위 결정서와 성장 메모는 남아요.','rt:delete:'+arg,'처음부터 시작')
   if(action==='delete'&&storyKeys.includes(arg)){
@@ -125,6 +129,6 @@ export function retrospective({ui,render,priorityLab,confirmBox,popup,modal,noti
   ${link('retro/'+key,icon('notebook',17)+stories[key].title+' · '+(saved[key].checked&&saved[key].step===3?'다음 주 결과 보기':steps[saved[key].step]+(saved[key].step===3?' 보기':' 이어서 하기')),'plain')}
   ${act('rt:reset:'+key,'삭제','plain',`aria-label="${stories[key].title} 회고 실습 삭제"`)}</div>`).join('')}</section>`
  }
- return {snapshot:key=>({draft:drafts[key],saved:saved[key]}),page,click,input,records,hasNotes:()=>storyKeys.some(key=>saved[key])}
+ return {snapshot:key=>({touched:progress.time(retroKey(key)),draft:drafts[key],saved:saved[key]}),page,click,input,records,hasNotes:()=>storyKeys.some(key=>saved[key])}
 }
 

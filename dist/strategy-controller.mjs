@@ -1,13 +1,15 @@
+import {progressFor} from './progress.mjs'
 import {stories,storyKeys} from './discovery.mjs'
 import {stageNames,strategyKey,freshStrategy,restoreStrategy,attempt,invalidPlan,threshold,periods} from './strategy.mjs'
 import {strategyView,textPlan} from './strategy-view.mjs'
 
 export function strategyPractice({ui,illustration,render,plans,modal,popup,confirmBox,notify}){
+ const progress=progressFor(ui)
  const {act,link,esc,icon}=ui
  const saved={},drafts={}
  for(const key of storyKeys){
   try{
-   const v=restoreStrategy(key,JSON.parse(localStorage.getItem(strategyKey(key))))
+   const v=restoreStrategy(key,progress.read(strategyKey(key)))
    if(v){saved[key]=v;drafts[key]=structuredClone(v)}
   }catch{}
  }
@@ -32,6 +34,7 @@ export function strategyPractice({ui,illustration,render,plans,modal,popup,confi
   if(el){el.textContent=msg;el.scrollIntoView?.({block:'nearest'})}
  }
  function input(t){
+  progress.touch(strategyKey(k))
   const s=drafts[k],p=s.paths[s.path],f=t.dataset.strategy
   if(f==='task')p.tasks[s.phase]=t.value
   else if(f==='owner'||f==='condition')p[f]=t.value
@@ -49,8 +52,8 @@ export function strategyPractice({ui,illustration,render,plans,modal,popup,confi
  }
  function write(key,v){
   try{
-   if(v)localStorage.setItem(strategyKey(key),JSON.stringify(v))
-   else localStorage.removeItem(strategyKey(key))
+   if(v)progress.write(strategyKey(key),v)
+   else progress.remove(strategyKey(key))
    return true
   }catch{
    notify('저장 설정을 확인해 주세요. 현재 작업은 이 화면에 남아 있어요.')
@@ -66,6 +69,7 @@ export function strategyPractice({ui,illustration,render,plans,modal,popup,confi
   }
  }
  function click(action,arg){
+  if(!['reset','delete','restore','load','copy','save'].includes(action))progress.touch(strategyKey(k))
   const s=drafts[k],n=Number(arg),focus='strategy:'+action+(arg!=null?':'+arg:'')
   if(action==='reset'&&storyKeys.includes(arg))return confirmBox(stories[arg].title+' 계획을 지울까요?','이 사례의 진행 내용과 저장한 실행 계획서만 지워요. 목표 카드와 아이디어는 그대로 남아요.','strategy:delete:'+arg,'계획 초기화')
   if(action==='delete'&&storyKeys.includes(arg)){
@@ -167,5 +171,5 @@ export function strategyPractice({ui,illustration,render,plans,modal,popup,confi
   const plan=drafts[key]?.step===3?drafts[key]:saved[key]
   return plan?.step===3?plan:null
  }
- return {snapshot:key=>({draft:drafts[key],saved:saved[key]}),page,click,input,records,hasNotes,forGrowth}
+ return {snapshot:key=>({touched:progress.time(strategyKey(key)),draft:drafts[key],saved:saved[key]}),page,click,input,records,hasNotes,forGrowth}
 }

@@ -1,14 +1,16 @@
+import {progressFor} from './progress.mjs'
 import {storyKeys,stories} from './discovery.mjs'
 import {steps,storageKey,freshPriority,restorePriority,defaults,applyEstimate,briefing,fits,textDecision} from './priority.mjs'
 import {priorityView,board,calctext} from './priority-view.mjs'
 
 export function priorityPractice({ui,render,growthLab,modal,confirmBox,popup,notify}){
+ const progress=progressFor(ui)
  const {act,link,icon,esc}=ui
  const drafts={},saved={}
  let k=storyKeys[0]
  for(const key of storyKeys){
   try{
-   const value=restorePriority(key,JSON.parse(localStorage.getItem(storageKey(key))))
+   const value=restorePriority(key,progress.read(storageKey(key)))
    if(value){saved[key]=value;drafts[key]=structuredClone(value)}
   }catch{}
  }
@@ -31,6 +33,7 @@ export function priorityPractice({ui,render,growthLab,modal,confirmBox,popup,not
   el?.querySelector('button')?.focus({preventScroll:true})
  }
  function input(t){
+  progress.touch(storageKey(k))
   const s=drafts[k],{priority,estimate}=t.dataset
   if(!s)return
   if(estimate){
@@ -54,8 +57,8 @@ export function priorityPractice({ui,render,growthLab,modal,confirmBox,popup,not
  }
  function persist(key,s){
   try{
-   if(s)localStorage.setItem(storageKey(key),JSON.stringify(s))
-   else localStorage.removeItem(storageKey(key))
+   if(s)progress.write(storageKey(key),s)
+   else progress.remove(storageKey(key))
    return true
   }catch{notify('브라우저의 저장 설정을 확인해 주세요. 작업 내용은 이 화면에 남아 있어요.');return false}
  }
@@ -68,6 +71,7 @@ export function priorityPractice({ui,render,growthLab,modal,confirmBox,popup,not
   }
  }
  function click(action,arg){
+  if(!['reset','delete','restore','load','copy','save'].includes(action))progress.touch(storageKey(k))
   const s=drafts[k],n=Number(arg),focus='pr:'+action+(arg!==undefined?':'+arg:'')
   if(action==='reset'&&storyKeys.includes(arg))return confirmBox(stories[arg].title+' 우선순위를 초기화할까요?','이 사례의 비교와 저장한 결정서만 지워요. 성장 메모 원본은 그대로 남아요.','pr:delete:'+arg,'처음부터 시작')
   if(action==='delete'&&storyKeys.includes(arg)){
@@ -139,5 +143,5 @@ export function priorityPractice({ui,render,growthLab,modal,confirmBox,popup,not
   if(drafts[key]?.step===3)return drafts[key]
   if(saved[key]?.step===3)return saved[key]
  }
- return {snapshot:key=>({draft:drafts[key],saved:saved[key]}),page,click,input,records,hasNotes,forRetro}
+ return {snapshot:key=>({touched:progress.time(storageKey(key)),draft:drafts[key],saved:saved[key]}),page,click,input,records,hasNotes,forRetro}
 }

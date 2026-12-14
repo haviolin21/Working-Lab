@@ -109,9 +109,9 @@ export function restoreIdea(key,x,m='interview'){
  return s
 }
 export const ideaKey=(k,m='interview')=>'working-lab:discovery:1:'+k+(m==='interview'?'':':'+m)
-export function readIdea(k,m='interview'){
+export function readIdea(k,m='interview',read=key=>JSON.parse(localStorage.getItem(key))){
  try{
-  const saved=JSON.parse(localStorage.getItem(ideaKey(k,m)))
+  const saved=read(ideaKey(k,m))
   return saved?.version===1?restoreIdea(k,saved.data,m):null
  }catch{return null}
 }

@@ -1,3 +1,4 @@
+import {firstSteps} from './first-steps.mjs'
 import {experimentCase,stepNames,options,targets,detectable,limits,pp,percent,fmt,ready,schedule,outcome,pText,explanation} from './experiment.mjs'
 
 function diagram(){
@@ -37,6 +38,7 @@ function tools(ui,s){
 function hypothesis(s,{choices,esc,info}){
  return `<h1>가입을 5단계에서 3단계로 줄이면<br class="ab-break"> 첫 구매가 늘어날까요?</h1>
  <p class="ab-lead">쇼핑몰에서 처음 구매하는 고객을 늘리는 일을 맡았어요. 팀에서는 가입 절차가 길어서 고객이 떠난다고 생각해요. 먼저 자료로 확인할 수 있는 사실을 찾아보세요.</p>
+ ${firstSteps('experiment')}
  <div class="ab-grid">
  <section class="ab-pane ab-data"><div class="ab-kicker">이전 방문자 표본 · 한 사람당 한 번</div>
  <h2>몇 명이 첫 구매까지 이어졌나요?</h2>

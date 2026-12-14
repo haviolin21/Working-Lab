@@ -1,3 +1,4 @@
+import {firstSteps} from './first-steps.mjs'
 import {stages,sourceNames,proposals,choices,owners,dates,details,ready,minutes} from './meeting.mjs'
 import {fmt,pp,options} from './experiment.mjs'
 export function meetingTile(ui,mode='home'){
@@ -28,7 +29,8 @@ export function meetingView(m,ui,{saved=false,archive=false,hasExperiment=false}
  let body
  if(!m.step){
   body=`<h1>새 가입 화면을 어디까지 적용할까요?</h1><p class="ab-lead">오늘 회의에서 가입 절차 개편을 제안하는 역할이에요. 먼저 내 의견을 정하고 세 동료의 질문을 들은 뒤, 제안을 그대로 유지할지 바꿀지 결정하세요.</p>
-  <div class="ab-grid">${evidence}<section class="ab-pane"><h2>회의에 쓸 자료</h2>
+  ${firstSteps('meeting')}
+ <div class="ab-grid">${evidence}<section class="ab-pane"><h2>회의에 쓸 자료</h2>
   <p class="ab-sub">예시로 바로 시작할 수 있어요. ${hasExperiment?'내 실험 결과도 선택할 수 있어요.':'직접 실험해 보고 싶다면 '+link('experiment','A/B 실험 설계','mt-inline')+'부터 시작하세요.'}</p>
   ${pick('source',[...sourceNames,...(hasExperiment||m.source===3?['내 실험 결정서']:[])],m.source)}
   <h2>어떤 의견으로 시작할까요?</h2>${pick('opening',proposals,m.opening,'ab-pills')}

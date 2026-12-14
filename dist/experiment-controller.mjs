@@ -1,3 +1,4 @@
+import {progressFor} from './progress.mjs'
 import {options,targets,detectable,limits,initial,ready,restoreExperiment,experimentKey,brief,stepNames} from './experiment.mjs'
 import {experimentView} from './experiment-view.mjs'
 
@@ -8,10 +9,11 @@ function readSnapshot(data,complete){
  return {item:s,previous:previous?.step===5?previous:null}
 }
 export function experimentPractice({ui,render,notify,modal,popup,confirmBox}){
+ const progress=progressFor(ui)
  const {link,act,esc}=ui
  let draft=null,final=null,archive=false
  try{
-  const store=JSON.parse(localStorage.getItem(experimentKey))
+  const store=progress.read(experimentKey)
   draft=readSnapshot(store?.draft,false)
   final=readSnapshot(store?.final,true)
  }catch{}
@@ -21,8 +23,8 @@ export function experimentPractice({ui,render,notify,modal,popup,confirmBox}){
  const status=()=>working.item.step===5?'결정서 보기':same(working,fresh())?'실험 설계하기':'이어서 설계하기'
  function persist(d,f){
   try{
-   if(!d&&!f)localStorage.removeItem(experimentKey)
-   else localStorage.setItem(experimentKey,JSON.stringify({draft:d,final:f}))
+   if(!d&&!f)progress.remove(experimentKey)
+   else progress.write(experimentKey,{draft:d,final:f})
    draft=d;final=f;return true
   }catch{notify('저장하지 못했어요. 이 탭에서 실습은 계속할 수 있어요.');return false}
  }
@@ -46,6 +48,7 @@ export function experimentPractice({ui,render,notify,modal,popup,confirmBox}){
  function input(el){
   const key=el.dataset.abField,s=working.item
   if(archive||!((s.step===0&&key==='hypothesis')||(s.step===4&&key==='reason')))return
+  progress.touch(experimentKey)
   s[key]=el.value.slice(0,key==='hypothesis'?240:420)
   const save=document.querySelector('[data-do="ab:save"]')
   if(save){save.disabled=saved();save.textContent=save.disabled?'진도 저장됨':'진행 저장'}
@@ -101,18 +104,25 @@ export function experimentPractice({ui,render,notify,modal,popup,confirmBox}){
   if(key==='redesign'&&s.step===4)return confirmBox('새로 설계할까요?','지금 본 결과와 판단은 초기화돼요. 두 설계를 비교하려면 먼저 결정을 고르고 결정서에서 비교를 시작하세요.','ab:revise','새로 설계')
   if(key==='compare'&&s.step===5||key==='revise'&&s.step===4){
    if(key==='revise')modal.close()
+   progress.touch(experimentKey)
    working={item:{...s,step:1,action:-1,reason:''},previous:s.step===5?structuredClone(s):working.previous}
    return render(true)
   }
-  if(key==='back'&&s.step>0&&s.step!==4){s.step--;return render(true)}
-  if(key==='next'&&ready(s)){s.step++;return render(true)}
+  if(key==='back'&&s.step>0&&s.step!==4){s.step--;progress.touch(experimentKey);return render(true)}
+  if(key==='next'&&ready(s)){s.step++;progress.touch(experimentKey);return render(true)}
   const allowed=changes[s.step]
   if(!allowed||!Object.hasOwn(allowed,key)||!allowed[key].includes(n))return
+  progress.touch(experimentKey)
   s[key]=n
   render(false,'ab:'+key+':'+n)
   const el=document.querySelector('#ab-feedback')||document.querySelector('[data-do="ab:'+key+':'+n+'"]')?.parentElement?.nextElementSibling
   if(el&&el.getBoundingClientRect().bottom>window.innerHeight-12)el.scrollIntoView({block:'nearest'})
  }
  const decision=(savedOnly=false)=>!savedOnly&&working.item.step===5?working.item:final?.item
- return {decision,page,click,input,records,reviewDraft,status,hasNotes:()=>!!(draft||final)}
+ function resume(){
+  const s=working.item
+  if(s.step>=5||same(working,fresh()))return null
+  return {url:'experiment',name:'가설 수립과 실험 설계',stage:stepNames[s.step],action:'실험 설계 이어가기',saved:saved(),touched:progress.time(experimentKey)}
+ }
+ return {decision,page,resume,click,input,records,reviewDraft,status,hasNotes:()=>!!(draft||final)}
 }

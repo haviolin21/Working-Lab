@@ -1,3 +1,4 @@
+import {progressFor} from './progress.mjs'
 import {methodKeys,methods,methodHome,contextFor} from './sources.mjs'
 import {sourceHome} from './source-view.mjs'
 import {stories,storyKeys,blocker,ideaKey,freshIdea,readIdea,restoreIdea} from './discovery.mjs'
@@ -6,9 +7,10 @@ import {discoveryPage,ideaRecords} from './discovery-ui.mjs'
 // Manual snapshots only. Switching case, looking up a term, and going back
 // keep unsaved text in this tab without changing the main course records.
 function track(m,{ui,illustration,render,notify,confirmBox,modal}){
+ const progress=progressFor(ui)
  const saved={},drafts={},editing=new Set()
  for(const k of storyKeys){
-  saved[k]=readIdea(k,m)
+  saved[k]=readIdea(k,m,progress.read)
   drafts[k]=saved[k]?structuredClone(saved[k]):freshIdea(k)
  }
  let current=storyKeys.find(k=>saved[k]&&saved[k].step<4)||'startup'
@@ -18,6 +20,7 @@ function track(m,{ui,illustration,render,notify,confirmBox,modal}){
   return discoveryPage(current,drafts,saved,ui,illustration,editing.has(current),m)
  }
  function input(t){
+  progress.touch(ideaKey(current,m))
   const s=drafts[current],f=t.dataset.idea
   if(['memo','interpretation','initial','reflection','task','goal'].includes(f))s[f]=t.value
   else if(['action','metric','follow'].includes(f)&&s.plans[s.pick])s.plans[s.pick][f]=t.value
@@ -37,14 +40,14 @@ function track(m,{ui,illustration,render,notify,confirmBox,modal}){
   if(action==='reset')return confirmBox(c.title+' '+methods[m].name+' 기록을 지울까요?','이 사례의 아이디어 노트와 작성 중인 내용이 지워져요. 다른 학습 기록은 그대로 남아요.','idea:delete:'+k+(m==='interview'?'':':'+m),'초기화하기')
   if(action==='delete'){
    if(saved[k]){
-    try{localStorage.removeItem(ideaKey(k,m))}
+    try{progress.remove(ideaKey(k,m))}
     catch{modal.close();return notify('저장한 내용을 지우지 못했어요. 브라우저 설정을 확인해 주세요.')}
    }
    modal.close();editing.delete(k);saved[k]=null;drafts[k]=freshIdea(k);return render(true)
   }
   if(action==='save'){
    const snapshot=restoreIdea(k,s,m)
-   try{localStorage.setItem(ideaKey(k,m),JSON.stringify({version:1,data:snapshot}))}
+   try{progress.write(ideaKey(k,m),{version:1,data:snapshot})}
    catch{return notify('저장할 수 없어요. 이 브라우저의 저장 설정을 확인해 주세요.')}
    saved[k]=snapshot
    render(false,focus)
@@ -72,10 +75,12 @@ function track(m,{ui,illustration,render,notify,confirmBox,modal}){
     if(err){err.textContent=message;err.scrollIntoView?.({block:'nearest'})}
     return
    }
+   progress.touch(ideaKey(k,m))
    s.step=editing.has(k)?4:Math.min(4,s.step+1)
    editing.delete(k)
    return render(true)
   }
+  progress.touch(ideaKey(k,m))
   if(action==='scene'){
    s.view=i
    if(!s.seen.includes(i))s.seen.push(i)
@@ -104,7 +109,7 @@ function track(m,{ui,illustration,render,notify,confirmBox,modal}){
   if(action==='result')document.querySelector('.idea-sim')?.scrollIntoView?.({block:'nearest'})
   if(['pick','example','fill'].includes(action))document.querySelector('.idea-form')?.scrollIntoView?.({block:'nearest'})
  }
- return {snapshot:key=>({draft:drafts[key],saved:saved[key]}),page,input,click,draft:k=>drafts[k],records:()=>ideaRecords(saved,ui,m),hasNotes:()=>storyKeys.some(k=>saved[k])}
+ return {snapshot:key=>({touched:progress.time(ideaKey(key,m)),draft:drafts[key],saved:saved[key]}),page,input,click,draft:k=>drafts[k],records:()=>ideaRecords(saved,ui,m),hasNotes:()=>storyKeys.some(k=>saved[k])}
 }
 
 export function ideaPractice(deps){

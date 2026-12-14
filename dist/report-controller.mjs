@@ -1,13 +1,15 @@
+import {progressFor} from './progress.mjs'
 import {reports,findReport,emptyReport,completed,finished,restore,advance,asText,storageKey} from './reports.mjs'
 import {evidence} from './report-figures.mjs'
 import {reportView} from './report-view.mjs'
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
 export function reportPractice({ui,render,notify,confirmBox,modal,popup}){
+ const progress=progressFor(ui)
  const {link,act,esc}=ui
  const sessions=reports.map(r=>{
   let draft=null,final=null
   try{
-   const data=JSON.parse(localStorage.getItem(storageKey+':'+r.id))
+   const data=progress.read(storageKey+':'+r.id)
    draft=restore(r,data?.draft)
    const saved=restore(r,data?.final)
    if(saved?.index===3&&finished(saved))final=saved
@@ -26,8 +28,8 @@ export function reportPractice({ui,render,notify,confirmBox,modal,popup}){
  function write(r,draft,final){
   const key=storageKey+':'+r.id
   try{
-   if(draft||final)localStorage.setItem(key,JSON.stringify({draft,final}))
-   else localStorage.removeItem(key)
+   if(draft||final)progress.write(key,{draft,final})
+   else progress.remove(key)
    Object.assign(lookup(r),{draft,final})
    return true
   }catch{notify('저장하지 못했어요. 이 탭에서 연습은 계속할 수 있어요.');return false}
@@ -54,6 +56,7 @@ export function reportPractice({ui,render,notify,confirmBox,modal,popup}){
   const v=lookup(active)
   if(!v||archive)return
   const s=v.live
+  progress.touch(storageKey+':'+active.id)
   if(s.index===3)s.note=t.value.slice(0,400)
   else s.edits[s.index]=t.value.slice(0,260)
   const save=document.querySelector('[data-do="rp:save"]')
@@ -101,7 +104,7 @@ export function reportPractice({ui,render,notify,confirmBox,modal,popup}){
    if(write(r,structuredClone(s),v.final)){render(false);notify('현재 단계까지 이 브라우저에 저장했어요.')}
    return
   }
-  if(key==='part'&&(valid||n===3&&completed(s)===3)){s.index=n;return render(true)}
+  if(key==='part'&&(valid||n===3&&completed(s)===3)){s.index=n;progress.touch(storageKey+':'+r.id);return render(true)}
   if(key==='mode'&&p&&[0,1].includes(n)){
    v.modes[i]=n
    const el=document.querySelector('.rp-evidence')
@@ -111,6 +114,7 @@ export function reportPractice({ui,render,notify,confirmBox,modal,popup}){
    return
   }
   if(p&&(key==='pick'&&valid||key==='explain')){
+   progress.touch(storageKey+':'+r.id)
    const value=key==='explain'?p.issue:n
    if(value!==p.issue&&s.applied[i]){s.applied[i]=false;s.choice=-1}
    s.picks[i]=value
@@ -118,10 +122,10 @@ export function reportPractice({ui,render,notify,confirmBox,modal,popup}){
    reveal('#rp-feedback')
    return
   }
-  if(key==='advance'&&advance(s,r))return render(true)
+  if(key==='advance'&&advance(s,r)){progress.touch(storageKey+':'+r.id);return render(true)}
   if(i!==3)return
   if(key==='edit'){v.editing=true;render(false);return reveal('#rp-action')}
-  if(key==='action'&&valid){s.choice=n;render(false,'rp:action:'+n);return reveal('#rp-action')}
+  if(key==='action'&&valid){progress.touch(storageKey+':'+r.id);s.choice=n;render(false,'rp:action:'+n);return reveal('#rp-action')}
   if((key==='finish'||key==='replace')&&finished(s)){
    if(key==='finish'&&v.final&&!same(s,v.final))return confirmBox('이전 검토본을 교체할까요?',r.title+'의 저장된 검토본을 지금 내용으로 바꿔요.','rp:replace','교체하기')
    if(key==='replace')modal.close()
@@ -130,5 +134,13 @@ export function reportPractice({ui,render,notify,confirmBox,modal,popup}){
    }
   }
  }
- return {page,records,click,input,status,hasNotes}
+ function resume(){
+  return reports.map((r,i)=>{
+   const v=sessions[i],s=v.live
+   if((same(s,v.final)&&!v.editing)||!s.picks.some(x=>x>=0)&&!s.edits.some(t=>t.trim())&&!s.note.trim())return null
+   return {url:'reports/'+r.id,name:r.title,stage:s.index===3?'팀에 제안하기':(s.index+1)+'문단 · '+r.sections[s.index].title,
+    action:'보고서 검토 이어가기',saved:same(s,v.draft),touched:progress.time(storageKey+':'+r.id)}
+  }).filter(Boolean).sort((a,b)=>b.touched-a.touched)[0]
+ }
+ return {page,records,resume,click,input,status,hasNotes}
 }

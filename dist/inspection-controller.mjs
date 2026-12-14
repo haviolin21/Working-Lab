@@ -1,11 +1,13 @@
+import {progressFor} from './progress.mjs'
 import {inspectionKey,newInspection,restoreInspection,ready,report,stages,options} from './inspection.mjs'
 import {inspectionView} from './inspection-view.mjs'
 
 export function inspectionPractice({ui,render,notify,modal,confirmBox,popup}){
+ const progress=progressFor(ui)
  const {link,act,esc}=ui
  let draft=null,final=null,archive=null,archived=false
  try{
-  const stored=JSON.parse(localStorage.getItem(inspectionKey))
+  const stored=progress.read(inspectionKey)
   const p=restoreInspection(stored?.draft),f=restoreInspection(stored?.final)
   if(p&&p.step<5)draft=p
   if(f?.step===5)final=f
@@ -15,8 +17,8 @@ export function inspectionPractice({ui,render,notify,modal,confirmBox,popup}){
  const isSaved=()=>equal(s,s.step===5?final:draft)
  function persist(d,f){
   try{
-   if(d||f)localStorage.setItem(inspectionKey,JSON.stringify({draft:d,final:f}))
-   else localStorage.removeItem(inspectionKey)
+   if(d||f)progress.write(inspectionKey,{draft:d,final:f})
+   else progress.remove(inspectionKey)
    draft=d;final=f
    return true
   }catch{
@@ -41,6 +43,7 @@ export function inspectionPractice({ui,render,notify,modal,confirmBox,popup}){
  }
  function input(t){
   if(s.step!==4)return
+  progress.touch(inspectionKey)
   s.reason=t.value.slice(0,360)
   const el=document.querySelector('[data-do="iq:save"]')
   if(el){el.textContent=isSaved()?'진행 저장됨':'진행 저장';el.disabled=isSaved()}
@@ -102,11 +105,13 @@ export function inspectionPractice({ui,render,notify,modal,confirmBox,popup}){
    if(s.step===1&&s.answers[s.product]>=0&&s.product<2)s.product++
    else if(ready(s))s.step++
    else return
+   progress.touch(inspectionKey)
    return render(true)
   }
   if(key==='back'&&s.step>0){
    if(s.step===1&&s.product>0)s.product--
    else s.step--
+   progress.touch(inspectionKey)
    return render(true)
   }
   if(![0,1,2].includes(n))return
@@ -116,10 +121,15 @@ export function inspectionPractice({ui,render,notify,modal,confirmBox,popup}){
    s.final=s.check=s.transfer=-1
   }else if(({first:0,quality:2,final:4,check:4})[key]===s.step)s[key]=n
   else return
+  progress.touch(inspectionKey)
   render(false,'iq:'+key+':'+arg)
   const target=document.querySelector(key==='flag'?'#iq-results':'[data-do="iq:'+key+':'+arg+'"]')
   const feedback=key==='flag'?target:target?.closest?.('.iq-opts')?.nextElementSibling
   if(feedback&&feedback.getBoundingClientRect().bottom>window.innerHeight)feedback.scrollIntoView({block:'nearest'})
  }
- return {page,status,click,records,input,reviewDraft,hasNotes:()=>!!(draft||final)}
+ function resume(){
+  if(s.step>=5||s.first<0)return null
+  return {url:'inspection',name:'상품 검수와 자동화',stage:stages[s.step],action:'상품 검수 이어가기',saved:isSaved(),touched:progress.time(inspectionKey)}
+ }
+ return {page,status,resume,click,records,input,reviewDraft,hasNotes:()=>!!(draft||final)}
 }

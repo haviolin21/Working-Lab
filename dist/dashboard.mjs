@@ -1,3 +1,4 @@
+import {resumeTrial} from './first-steps.mjs'
 import {meetingTile} from './meeting-view.mjs'
 import {meetingCase} from './meeting.mjs'
 import {experimentTile} from './experiment-view.mjs'
@@ -65,29 +66,31 @@ export function illustration(key){
 function stageInfo(it){
  return `<div class="stage-info"><span title="${it.step}">${it.position?`${it.position.labels[it.position.phase]} · ${it.position.index+1}/${it.position.total}화면`:it.step}</span><span class="course-track" aria-hidden="true"><i style="width:${it.progress*100}%"></i></span></div>`
 }
-function firstVisit({link,icon}){
- const sample=cards.lesson
+function firstVisit({link,icon,trialScreen,trialReviewed}){
+ const sample=cards.lesson,stage=resumeTrial(trialScreen,trialReviewed)
  return `<section class="lab-start" aria-label="Working Lab 소개와 1분 체험">
  <div class="lab-intro">
  <h1>사례로 배우는 <em>실무 의사결정</em></h1>
- <p>아이디어가 통할지, 성과가 좋아졌는지 <br>고객의 말과 숫자를 근거로 판단해 보세요.</p>
+ <p>가상 회사에서 직접 결정을 내려 보세요.<br>고객의 말과 숫자를 읽고, 내 선택을 동료에게 설명하는 연습을 해요.</p>
  <ol class="lab-method" aria-label="연습 순서">
  <li>${icon('book',18)}상황 읽기</li><li>${icon('pen',18)}직접 선택</li><li>${icon('search',18)}해설 확인</li>
  </ol></div>
  <div class="lab-sample">
  <div class="sample-question">
- <span>체험 문제 · ${sample.domain}</span>
- <h2>${sample.line1}<br>${sample.line2}</h2>
+ <span>${stage?stage.label:'체험 문제 · '+sample.domain}</span>
+ <h2>${stage?stage.lines.join('<br>'):sample.line1+'<br>'+sample.line2}</h2>
  </div>
  ${illustration('lesson')}
- ${link('try',icon('play',18)+'1분 체험 시작하기')}
+ ${link(stage?.url||'try',icon('play',18)+(stage?.cta||'1분 체험 시작하기'))}
  </div></section>`
 }
 function cover(model,ui,project){
  const {current,due,done,next,prompt}=model
  const {act,link,esc,icon}=ui
- const v=project?.list.find(t=>t.level===1&&t.id===ui.lastProjectStep)||project?.next
- const resumeProject=v?.level===1&&(!current||ui.lastProjectStep)
+ const v=project?.next
+ const resumeProject=v?.level===1&&(!current?.current.touched||v.touched>current.current.touched)
+ const activeTime=resumeProject?v.touched:current?.current.touched||0
+ const advanced=ui.advanced
  let heading,description,action,eyebrow='',extra='',art='book',style
  if(due.length){
   style='reflect'
@@ -95,6 +98,12 @@ function cover(model,ui,project){
   heading='그때의 판단은<br><em>어떤 결과</em>로 이어졌나요?'
   description=`<span class="due-title">${esc(due[0].title)}</span>처음 생각과 실제로 일어난 일을 비교해 보세요.`
   action=link('records/'+esc(due[0].id),icon('pen',18)+'회고 작성하기')
+ }else if(advanced&&(!activeTime&&!resumeProject||advanced.touched>activeTime)){
+  style='resume'
+  eyebrow=icon('play',16)+'응용 사례 · 이어서 연습하기'
+  heading=esc(advanced.name)
+  description='‘'+esc(advanced.stage)+'’에서 멈췄어요. '+(advanced.saved?'저장한 답부터 이어가세요.':'이 탭에서 작성 중인 답이 있어요.')
+  action=link(advanced.url,icon('play',18)+esc(advanced.action))
  }else if(resumeProject){
   style='resume project-resume';art=project.k
   eyebrow=`프로젝트 · ${cards[art].name} · ${v.index+1}단계 진행 중`
@@ -185,7 +194,8 @@ export function dashboard(model,records,ui){
  const {link,icon,act,orientation}=ui
  const project=ui.resumeProject||ui.project?.()
  const showProject=project?.last>=0?project:null
- const intro=ui.intro||(model.first&&!showProject)
+ const intro=ui.intro||(model.first&&!showProject&&!ui.advanced)
+ const trial=resumeTrial(ui.trialScreen,ui.trialReviewed)
  const inProgress=!intro&&model.items.some(it=>ui.project?.(it.key).last>=0)
  const basics=`<section class="study-section home-study"><div class="section-heading home-courses"><h2>사례로 배우기</h2>
  ${inProgress?`<span class="basic-count">기본 사례 · ${model.done.length}/3 완료</span>`:link('roadmap','전체 로드맵','section-link')}</div>
@@ -206,7 +216,7 @@ export function dashboard(model,records,ui){
  <div class="quicklook">${['hypothesis','margin','load'].map(id=>act('concept:'+id,`<span>${lessons[id].name}</span><b>${lessons[id].ask}</b>${icon('plus',18)}`,'quick-topic')).join('')}</div></section>
  <section class="write-now">${icon('pen',23)}<div><h2>지금 고민하는 일이 있나요?</h2><p>결정할 일과 이유를 한 줄씩 적고 빠뜨린 근거가 있는지 확인해 보세요.</p></div>
  ${link('check','내 업무 점검하기','btn white')}</section>
- ${!intro?link('try',icon('play',17)+'쇼핑몰 쿠폰으로 1분 체험하기','plain again-quick'):''}${orientation(!intro)}</div>`
+ ${!intro?link(trial?.url||'try',icon('play',17)+(trial?.cta||'쇼핑몰 쿠폰으로 1분 체험하기'),'plain again-quick'):''}${orientation(!intro)}</div>`
 }
 
 function options(it,{link,act,icon,esc}){
@@ -226,12 +236,12 @@ function options(it,{link,act,icon,esc}){
  }
  return `<div class="catalog-buttons">${primary}${choices}</div>`
 }
-export const catalogueItems=items=>[meetingCase,experimentCase,reportCase,inspectionCase,...items]
+export const catalogueItems=items=>[...items,inspectionCase,reportCase,experimentCase,meetingCase]
 export function catalogue(model,ui,filters={}){
  const {link,icon}=ui,items=catalogueItems(model.items)
  return `<div class="shell catalogue">
  <div class="path-header"><h1>사례 탐색</h1>${link('roadmap',icon('route',18)+'학습 로드맵','section-link map-shortcut')}</div>
- <p class="lead">지금 고민하는 일과 비슷한 사례를 찾아보세요. 설명을 보며 시작하거나 실전만 골라 풀 수 있어요.</p>
+ <p class="lead">처음이라면 계산 없이 시작하는 러닝 모임을 추천해요. 익숙한 주제는 ‘다른 방식으로 시작’에서 실전만 골라 풀 수 있어요.</p>
  ${filterTools(items,filters,ui)}
  <div id="caseResults">${caseResults(findCases(items,filters),ui,filters.text||filters.need)}</div></div>`
 }
@@ -239,11 +249,12 @@ export function caseResults(items,ui,text){
  if(!items.length)return `<section class="panel empty no-cases"><h2>조건에 맞는 사례가 없어요</h2>
  ${relatedPlan(text,ui)||'<p>‘쿠폰’, ‘인력’, ‘가설’처럼 짧은 단어로 검색하거나 선택한 조건을 줄여 보세요.</p>'}
  <div class="actions">${ui.act('allCases','전체 사례 보기')}${ui.link('roadmap','주제별 과정 보기','btn white')}</div></section>`
- const core=items.filter(it=>!['inspection','reports','experiment','meeting'].includes(it.key))
- return `${core.length?matchingCourse(core,ui,text):''}<div class="catalog-list">${items.map(it=>it.key==='meeting'?meetingTile(ui,'catalog'):it.key==='experiment'?experimentTile(ui,'catalog'):it.key==='reports'?reportTile(ui,'catalog'):it.key==='inspection'?inspectionTile(ui,'catalog'):`<article class="catalog-item art-${it.key}">
+ const core=items.filter(it=>keys.includes(it.key))
+ const advanced=items.filter(it=>!keys.includes(it.key))
+ return `${core.length?matchingCourse(core,ui,text):''}<div class="catalog-list">${[...core,...advanced].map(it=>(it===core[0]?'<div class="wl-group"><b>기본 사례</b><span>개념부터 차근차근</span></div>':it===advanced[0]?'<div class="wl-group"><b>응용 사례</b><span>실제 업무처럼 판단하기</span></div>':'')+(it.key==='meeting'?meetingTile(ui,'catalog'):it.key==='experiment'?experimentTile(ui,'catalog'):it.key==='reports'?reportTile(ui,'catalog'):it.key==='inspection'?inspectionTile(ui,'catalog'):`<article class="catalog-item art-${it.key}">
  <div class="catalog-art">${illustration(it.key)}</div>
  <div class="catalog-text">${meta(it,ui)}
  <h2>${it.line1} ${it.line2}</h2><p>${it.benefit}</p>
  <div class="skill-words">${it.topics.join(' · ')}</div>
- ${it.active?stageInfo(it):''}${options(it,ui)}${moreForCase(it.key,ui)}</div></article>`).join('')}</div>`
+ ${it.active?stageInfo(it):''}${options(it,ui)}${moreForCase(it.key,ui)}</div></article>`)).join('')}</div>`
 }

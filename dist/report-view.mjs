@@ -1,3 +1,4 @@
+import {firstSteps} from './first-steps.mjs'
 import {reportCase,reports,completed} from './reports.mjs'
 import {topics} from './report-concepts.mjs'
 import {evidence} from './report-figures.mjs'
@@ -32,6 +33,7 @@ function desk(ui,states){
  <div class="rp-desk-head"><div><div class="rp-small">실무 연습 · 데이터 해석과 판단 오류</div>
  <h1>보고서에서 놓친 근거 찾기</h1>
  <p>팀 회의에 올릴 초안이 도착했어요. 원자료와 맞지 않거나 너무 앞서간 문장을 찾아 고치고, 팀의 다음 행동을 제안해 보세요.</p></div>${sheet()}</div>
+ ${firstSteps('reports')}
  <div class="rp-row rp-count"><h2>검토할 보고서</h2><span>${count} / 3편 완료</span></div>
  <div class="rp-library">${reports.map((r,i)=>{
   const s=states[i],n=completed(s)
