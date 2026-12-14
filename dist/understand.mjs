@@ -1,7 +1,25 @@
+import {meetingTopics,meetingIds} from './meeting-concepts.mjs'
+import {experimentTopics,experimentIds} from './experiment-concepts.mjs'
+import {topics,reportIds} from './report-concepts.mjs'
 function idea(name,ask,meaning,why,steps,trap,apply,keywords=''){
  return {name,ask,meaning,why,steps,trap,apply,keywords}
 }
 export const lessons={
+ ...topics,
+ ...experimentTopics,
+ ...meetingTopics,
+ accuracy:idea('정확도','정확도가 같으면 고객이 겪는 문제도 같을까요?',
+ '정답을 확인한 대상 중 올바르게 판단한 비율이에요. 잘못된 상품을 막은 경우와 정상 상품을 승인한 경우를 모두 세요.',
+ '잘못된 상품을 승인하면 고객이 피해를 보고, 정상 상품을 막으면 판매자가 기회를 잃어요. 두 실수의 영향이 달라요.',
+ [['기준을 정해요','별도 확인을 마친 상품 100건 중 오류 10건, 정상 90건이 있어요.'],['맞힌 건수를 세요','오류를 8건 막고 정상 상품을 89건 승인했어요. 100건 중 97건을 맞혀 정확도는 97%예요.'],['틀린 건을 나눠요','오류 2건을 놓쳤고 정상 1건을 막았어요. 실제 오류 10건 중 2건, 즉 20%를 놓친 셈이에요.']],
+ '정확도 97%가 오류의 97%를 잡았다는 뜻은 아니에요. 두 계산의 분모가 달라요.',
+ '고객과 판매자 중 누구에게 어떤 실수가 영향을 줄까요?','상품 검수와 자동화 정확도 품질 오승인 오반려 오류 통과 정상 차단'),
+ recheck:idea('재검토 기준','자동 검수 후 어느 상품을 사람이 다시 봐야 할까요?',
+ '자동으로 처리한 일 중 추가 확인이 필요한 경우를 미리 정하는 규칙이에요.',
+ '담당자에게 주어진 시간이 한정돼 있다면 오류를 더 많이 줄일 수 있는 곳에 시간을 써야 해요.',
+ [['목표를 세워요','상품 100건 중 잘못 통과하는 건을 3건에서 1건 이하로 줄이고 싶어요.'],['시간을 계산해요','담당자는 10분을 쓸 수 있고 한 건에 1분이 걸려요. 최대 10건을 다시 볼 수 있어요.'],['같은 자료로 비교해요','라벨이 흐린 상품 8건을 다시 보니 놓친 오류 2건을 잡았어요. 다른 주에도 통하는지 추가로 살펴봐요.']],
+ '다시 본 상품 수와 바로잡은 오류 수는 달라요. 추가 확인으로 생긴 실수도 포함해 결과를 비교하세요.',
+ '어떤 조건에서 자동 처리를 멈추고 사람이 확인해야 할까요?','상품 검수와 자동화 재검토 재검수 예외 처리 승인 보류 품질'),
  lean:idea('린 스타트업','시간을 많이 쓰기 전에 무엇부터 해 볼까요?',
  '가장 불확실한 부분을 작게 시험하고, 실제로 일어난 일을 보고 다음 시도를 정하는 방법이에요.',
  '앱이 완성돼도 같이 뛸 사람이 모이지 않으면 목적을 이루기 어려워요. 그래서 사람들이 모일지부터 알아보는 거예요.',
@@ -237,6 +255,10 @@ Object.assign(lessons,{
 
 
 export const groups={
+ reports:reportIds,
+ experiment:experimentIds,
+ meeting:meetingIds,
+ inspection:['accuracy','recheck'],
  startup:['observe','pattern','interview','pain','jtbd','lean','hypothesis','mvp','target','measure','okr','kpi','smart','strategy','swot','horizon','guardrail'],
  lesson:['aarrr','omtm','northstar','growth','margin','unit','threshold','conversion','mix','exp','visitor'],
  review:['load','frequency','repeat','capacity','rice','ice','matrix','aar','wbr','kpt']

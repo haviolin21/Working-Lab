@@ -1,3 +1,7 @@
+import {meetingPractice} from './meeting-controller.mjs'
+import {experimentPractice} from './experiment-controller.mjs'
+import {reportPractice} from './report-controller.mjs'
+import {inspectionPractice} from './inspection-controller.mjs'
 import {saveText} from './course-button.mjs'
 import {courses,moreForCase,selectedProject,outline} from './workshop.mjs'
 import {quickStart,quick,trialPage,probeField} from './quick.mjs'
@@ -14,7 +18,7 @@ import {road,learned,contrast} from './journey.mjs'
 import {practiceFigure,adjust,priceGraphic,warmFigure} from './visuals.mjs'
 import {steps} from './startup.mjs'
 import {roadmap,mapPanel,topicBody,areas,levelGuide,findCases,filterTypes,relatedPlan} from './roadmap.mjs'
-import {overview,dashboard,catalogue,caseResults,illustration} from './dashboard.mjs'
+import {overview,dashboard,catalogue,catalogueItems,caseResults,illustration} from './dashboard.mjs'
 import {primerFor,exampleBody} from './primer.mjs'
 import {data,fmt,calc} from './case.mjs'
 import {keys,curricula,books,pageOf,move,gotoField,promptFor,answer,evidence,pickSummary,recommended,caseKey} from './study.mjs'
@@ -68,9 +72,9 @@ function nav(){
  const v=route.split('/')[0]
  const navItems=[['home','홈','홈'],['roadmap','학습 로드맵','로드맵'],['cases','사례 탐색','사례'],['concepts','개념 사전','사전'],['records','성장 기록','기록']]
  if(v==='try'){$('#header').innerHTML='';return}
- const mode=keys.includes(v)&&state(v).complete?'result':(['try','learn',...keys,...courses.map(c=>c[0]),'fieldnote'].includes(v)?'practice':'browse')
+ const mode=keys.includes(v)&&state(v).complete?'result':(['try','learn','inspection','reports','experiment','meeting',...keys,...courses.map(c=>c[0]),'fieldnote'].includes(v)?'practice':'browse')
  if(mode==='practice'){
-  const exit=keys.includes(v)?link('cases','사례 목록','plain'):link('home','홈으로','plain')
+  const exit=keys.includes(v)||['inspection','reports','experiment','meeting'].includes(v)?link('cases','사례 목록','plain'):link('home','홈으로','plain')
   $('#header').innerHTML=`<div class="shell nav practice"><a class="brand" href="#home"><img src="mark.svg" alt="">Working Lab</a>${exit}</div>`
   return
  }
@@ -90,7 +94,7 @@ function examplePopup(key){
 function orientation(canRevisit=false){
  const entries=[
   ['roadmap','route','mint','학습 로드맵','기본 사례 세 가지와 아이디어 발굴부터 회고까지 이어지는 프로젝트를 한눈에 살펴봐요.'],
-  ['cases','play','mint','사례 탐색','쉬운 예시로 개념을 익힌 뒤, 러닝 모임, 쇼핑몰 쿠폰, 고객 문의 사례에서 직접 결정해 봐요.'],
+  ['cases','play','mint','사례 탐색','쉬운 예시로 개념을 익힌 뒤, 러닝 모임, 쇼핑몰 쿠폰, 고객 문의, 상품 검수, 보고서 검토, 실험 설계 사례에서 직접 결정해 봐요.'],
   ['concepts','book','blue','개념 사전','낯선 말이 나오면 쉬운 예시로 뜻을 알아봐요.'],
   ['check','pen','violet','내 업무 점검','방금 배운 사례나 가상 업무로 연습해요. 내 고민도 적어 볼 수 있어요.'],
   ['records','notebook','peach','성장 기록','저장해 둔 생각을 다시 읽고 실제로 어떻게 됐는지 적어요.']
@@ -114,7 +118,7 @@ function cases(){
  return catalogue(courseModel(),ui,caseFilters)
 }
 function refreshCases(){
- const hits=findCases(courseModel().items,caseFilters)
+ const hits=findCases(catalogueItems(courseModel().items),caseFilters)
  $('#caseResults').innerHTML=caseResults(hits,ui,caseFilters.text||caseFilters.need)
  $('#hitCount').textContent='사례 '+hits.length+'개'
 }
@@ -176,19 +180,34 @@ function nextFields(obj,example){
 function saveInfo(){return '<p class="hint">저장을 누르면 이 브라우저에만 기록이 남아요. 고객 정보와 회사 내부 자료는 제외해 주세요.</p>'}
 let query='',returnRoute=''
 const suggestions=[...situations.map(x=>x[0]),'']
+function topicPracticeLinks(k){
+ const urls={
+  startup:[['discovery','아이디어 발굴'],['goals','목표 설정'],['strategy','실행 계획']],
+  lesson:[['growth','성장 전략']],
+  review:[['priority','우선순위'],['retro','성과와 회고']],
+  meeting:[['meeting','실무 회의와 설득']],
+  experiment:[['experiment','가설 수립과 실험 설계']],
+  reports:[['reports','보고서 검토']],
+  inspection:[['inspection','상품 검수와 자동화']]
+ }
+ const practice=urls[k].map(([url,label])=>link(url,label+' 실습','plain')).join('')
+ if(['inspection','reports','experiment','meeting'].includes(k))return practice
+ const progress=state(k)
+ return practice+link('learn/'+k,curricula[k].name+' 예시로 이해하기','plain')+link(k,progress.complete?'내 판단 다시 보기':progress.started?'사례 이어서 하기':'사례로 연습하기','plain')
+}
 function foundTopics(q){
  const found=searchTerms(q)
  const plan=relatedPlan(q,ui)
  if(!found.length&&plan)return plan
  if(!found.length)return `<div class="empty panel"><h2>조금 더 짧게 찾아볼까요?</h2><p>‘쿠폰’, ‘신청’, ‘문의’처럼 고민에 나오는 단어를 적어 보세요.</p>${act('find:'+(suggestions.length-1),'개념 전체 보기','btn white')}</div>`
- return plan+`<p class="count-topics">${q?'관련 개념':'전체 개념'} ${found.length}개</p>`+keys.map(k=>{
+ return plan+`<p class="count-topics">${q?'관련 개념':'전체 개념'} ${found.length}개</p>`+[...keys,'inspection','reports','experiment','meeting'].map(k=>{
   const ids=found.filter(id=>groups[k].includes(id))
   if(!ids.length)return ''
-  const heading={startup:'아이디어가 통할지 궁금할 때',lesson:'성장할 방법과 성과를 살필 때',review:'운영을 개선하고 할 일을 정할 때'}[k]
+  const heading={startup:'아이디어가 통할지 궁금할 때',lesson:'성장할 방법과 성과를 살필 때',review:'운영을 개선하고 할 일을 정할 때',meeting:'팀과 의견을 조율할 때',experiment:'가설을 세우고 결과를 판단할 때',inspection:'자동화의 품질을 판단할 때',reports:'보고서의 숫자와 결론을 검토할 때'}[k]
   return `<section class="topic-section"><h2>${heading}</h2>
   <div class="topic-list">${ids.map(id=>`<div class="topic entry-card">${link('concepts/'+id,`<small>${lessons[id].name}</small><b>${lessons[id].ask}</b>`,'topic-main')}
  <div>${act('concept:'+id,'짧은 설명','plain')}${link('concepts/'+id,'자세히 보기 '+icon('arrow',16),'plain')}</div></div>`).join('')}</div>
-  <div class="start">${k==='startup'?link('discovery','아이디어 발굴 실습','plain')+link('goals','목표 설정 실습','plain')+link('strategy','실행 계획 실습','plain'):k==='lesson'?link('growth','성장 전략 실습','plain'):k==='review'?link('priority','우선순위 실습','plain')+link('retro','성과와 회고 실습','plain'):''}${link('learn/'+k,curricula[k].name+' 예시로 이해하기','plain')}${link(k,state(k).complete?'내 판단 다시 보기':state(k).started?'사례 이어서 하기':'사례로 연습하기','plain')}</div>
+  <div class="start">${topicPracticeLinks(k)}</div>
   ${k==='startup'?resources():''}</section>`
  }).join('')
 }
@@ -215,6 +234,14 @@ function put(key,s){if(key==='startup')run=s;else if(key==='lesson')draft=s;else
 const learnKey=()=>keys.includes(route.split('/')[1])?route.split('/')[1]:'startup'
 function activeKey(){return route.startsWith('learn/')?learnKey():route}
 const ui={title,icon,act,link,esc,project}
+const experimentLab=experimentPractice({ui,render,notify,confirmBox,popup,modal})
+ui.experimentStatus=experimentLab.status
+const meetingLab=meetingPractice({ui,render,notify,confirmBox,popup,modal,experiment:experimentLab.decision})
+ui.meetingStatus=meetingLab.status
+const reportLab=reportPractice({ui,render,notify,confirmBox,popup,modal})
+ui.reportStatus=reportLab.status
+const inspection=inspectionPractice({ui,render,notify,confirmBox,popup,modal})
+ui.inspectionStatus=inspection.status
 const ideas=ideaPractice({ui,illustration,render,notify,confirmBox,modal})
 const plans=planning({ui,ideas,render,notify,confirmBox,modal})
 const strategies=strategyPractice({ui,illustration,render,plans,modal,popup,confirmBox,notify})
@@ -420,7 +447,7 @@ function nextLesson(key){
  const other=keys.find(k=>k!==key&&k!==c.follow)
  const done=k=>state(k).complete||(!state(k).started&&records.some(r=>caseKey(r)===k))
  const target=!done(c.follow)?c.follow:!done(other)?other:null
- if(!target)return `<h3>세 가지 사례를 모두 마쳤어요.</h3><p>이제 직접 결정해 보세요. 가상 업무에도 방금 배운 원칙을 적용할 수 있어요.</p>${link('check','업무 점검하기','plain')}`
+ if(!target)return `<h3>기본 사례 세 가지를 모두 마쳤어요.</h3><p>이제 직접 결정해 보세요. 가상 업무에도 방금 배운 원칙을 적용할 수 있어요.</p>${link('check','업무 점검하기','plain')}`
  return `<small>이어서 추천하는 연습</small><h3>${curricula[target].title}</h3><p>${target===c.follow?c.reason:curricula[target].lesson}</p>${link(state(target).started?target:'learn/'+target,curricula[target].name+(state(target).started?' 이어서 하기':' 연습하기'),'btn white')}`
 }
 function finalReview(key,s){
@@ -510,7 +537,7 @@ function recordList(){
  const sorted=[...records].sort((a,b)=>Number(isDue(b))-Number(isDue(a)))
  const list=sorted.filter(a=>tab==='all'||(tab==='mine'?isPersonal(a):tab==='case'?!!caseKey(a):tab==='due'?isDue(a):tab==='later'?!isDue(a)&&!a.result:!!a.result))
  return `<div class="narrow list">${title('성장 기록','저장한 연습 결과와 업무 계획을 다시 보고, 해 본 일과 배운 점을 남겨 보세요.')}
- ${draftLinks()}${retroLab.records()}${priorityLab.records()}${growthLab.records()}${strategies.records()}${plans.records()}${ideas.records()}
+ ${draftLinks()}${meetingLab.records()}${experimentLab.records()}${reportLab.records()}${inspection.records()}${retroLab.records()}${priorityLab.records()}${growthLab.records()}${strategies.records()}${plans.records()}${ideas.records()}
  ${keys.filter(k=>saved[k]).map(k=>`<div class="reminder">${link(k,curricula[k].name+(state(k).complete?' 결과 확인하기':' 이어서 연습하기'),'plain')}${act('reset:'+k,'진행 기록 삭제','plain')}</div>`).join('')}
  ${trail(records,ui)}${reviewOption(records,ui,3)}${mastery()}
  ${records.length?`<div class="pills filters">${[['all','전체'],['mine','내 실제 업무'],['case','사례 연습'],['due','확인할 기록'],['later','예정·미정'],['done','회고 완료']].map(([k,t])=>act('tab:'+k,t,'pill',`aria-pressed="${k===tab}"`)).join('')}</div>`:''}
@@ -519,7 +546,7 @@ function recordList(){
   return `<a href="#records/${esc(r.id)}" class="panel entry"><div class="row"><span class="eyebrow">${k?'사례 연습':r.source==='free'?'내 업무 점검':r.source?'가상 업무':'내 업무 점검'}</span><small>${dateText(r.date)}</small></div>
   <h2>${esc(r.title)}</h2><p>${k?'내 선택 · '+esc(summaryChoice(k,r)):'다음 행동 · '+esc(r.action)}</p>
   <div class="row"><span class="status">${r.result?'회고 완료':isDue(r)?'돌아볼 때예요':r.due?'확인 예정':'기록 저장됨'}</span><small>${r.due?'다시 볼 날짜 '+dateText(r.due):'자세히 보기'}</small></div></a>`
- }).join(''):`<div class="empty panel">${box('notebook','mint')}<h2>${records.length?'이 분류에 기록이 없어요.':ideas.hasNotes()||plans.hasNotes()||strategies.hasNotes()||growthLab.hasNotes()||priorityLab.hasNotes()||retroLab.hasNotes()?'사례와 업무 기록도 남겨 보세요.':'첫 기록을 남겨 보세요.'}</h2><p>연습이 끝나면 ‘학습 기록 저장’을 눌러 보세요. 따로 글을 쓰지 않아도 돼요.</p><div class="actions">${link('cases','사례 연습')}${link('check','업무 점검','btn white')}</div></div>`}
+ }).join(''):`<div class="empty panel">${box('notebook','mint')}<h2>${records.length?'이 분류에 기록이 없어요.':meetingLab.hasNotes()||experimentLab.hasNotes()||reportLab.hasNotes()||inspection.hasNotes()||ideas.hasNotes()||plans.hasNotes()||strategies.hasNotes()||growthLab.hasNotes()||priorityLab.hasNotes()||retroLab.hasNotes()?'사례와 업무 기록도 남겨 보세요.':'첫 기록을 남겨 보세요.'}</h2><p>연습이 끝나면 ‘학습 기록 저장’을 눌러 보세요. 따로 글을 쓰지 않아도 돼요.</p><div class="actions">${link('cases','사례 연습')}${link('check','업무 점검','btn white')}</div></div>`}
  <div class="below">${act('privacy','기록 저장 안내','plain')}</div></div>`
 }
 function detail(){
@@ -662,7 +689,7 @@ function render(newPage=false,focusKey=''){
  if(section==='learn'&&!newPage&&$('.extra-primer'))scratch.extra=$('.extra-primer').open
  nav()
  main.classList.toggle('direct-mode',keys.includes(section)&&!guided())
- const pages={home,try:tryPage,roadmap:pathPage,discovery:()=>ideas.page(route),goals:()=>plans.page(route),strategy:()=>strategies.page(route),growth:()=>growthLab.page(route),priority:()=>priorityLab.page(route),retro:()=>retroLab.page(route),fieldnote:plans.fieldPageView,cases,learn,startup:exercise,lesson:exercise,review:exercise,concepts:dictionary,records:edit?detail:recordList,check}
+ const pages={home,meeting:()=>meetingLab.page(route),experiment:()=>experimentLab.page(route),reports:()=>reportLab.page(route),inspection:()=>inspection.page(route),try:tryPage,roadmap:pathPage,discovery:()=>ideas.page(route),goals:()=>plans.page(route),strategy:()=>strategies.page(route),growth:()=>growthLab.page(route),priority:()=>priorityLab.page(route),retro:()=>retroLab.page(route),fieldnote:plans.fieldPageView,cases,learn,startup:exercise,lesson:exercise,review:exercise,concepts:dictionary,records:edit?detail:recordList,check}
  main.innerHTML=(Object.hasOwn(pages,section)?pages[section]:home)()
  document.title=section==='home'?'Working Lab · 사례로 배우는 실무 의사결정':(main.querySelector('h1')?.innerText.replaceAll('\n',' ')||'비즈니스 학습 공간')+' · Working Lab'
  if(newPage){main.focus({preventScroll:true});window.scrollTo(0,0)}
@@ -671,10 +698,16 @@ function render(newPage=false,focusKey=''){
 function changePage(){
  if(modal.open)modal.close()
  if(route.startsWith('cases/')||location.hash==='#home'||location.hash===''||keys.includes(route)&&state(route).complete)caseFilters={}
- if(!route.startsWith('concepts/'))returnRoute=route==='roadmap'||['discovery','goals','fieldnote','strategy','growth','priority','retro'].includes(route.split('/')[0])||keys.includes(route)||route.startsWith('learn/')&&keys.includes(route.slice(6))?route:''
+ if(!route.startsWith('concepts/')){
+  const canReturn=route.startsWith('reports/')||route==='roadmap'||['discovery','goals','fieldnote','strategy','growth','priority','retro'].includes(route.split('/')[0])||keys.includes(route)||route.startsWith('learn/')&&keys.includes(route.slice(6))
+  returnRoute=['experiment','inspection','meeting'].includes(route.split('/')[0])?route.split('/')[0]:canReturn?route:''
+ }
  const inTrial=route.split('/')[0]==='try'
  route=location.hash.slice(1)||'home'
  const [area,story,method]=route.split('/')
+ if(route==='meeting/draft')meetingLab.reviewDraft()
+ if(route==='experiment/draft')experimentLab.reviewDraft()
+ if(route==='inspection/draft')inspection.reviewDraft()
  if(area==='try'){
   if(!inTrial)trial=quickStart()
   const step=trialPage(trial,story),target=step?'try/'+step:'try'
@@ -696,7 +729,7 @@ function changePage(){
  }
  if(route.startsWith('cases/')){
   const filterKey=route.split('/')[1]
-  caseFilters=keys.includes(filterKey)?{text:curricula[filterKey].name}:{}
+  caseFilters=filterKey==='meeting'?{text:'실무 회의와 설득'}:filterKey==='experiment'?{text:'가설 수립과 실험 설계'}:filterKey==='reports'?{text:'데이터 해석'}:filterKey==='inspection'?{text:'상품 검수'}:keys.includes(filterKey)?{text:curricula[filterKey].name}:{}
  }
  if(keys.includes(route.split('/')[0]))route=route.split('/')[0]
  const match=records.find(x=>route==='records/'+x.id)
@@ -748,6 +781,10 @@ document.addEventListener('input',e=>{
  const t=e.target,f=t.dataset.field
  const status=$('[data-save-state]')
  if(status&&t.closest?.('.idea-panel'))status.textContent=saveText(false,status.dataset.previous==='true')
+ if(t.dataset.mtField!==undefined)return meetingLab.input(t)
+ if(t.dataset.abField!==undefined)return experimentLab.input(t)
+ if(t.dataset.rpNote!==undefined)return reportLab.input(t)
+ if(t.dataset.iqNote!==undefined)return inspection.input(t)
  if(t.dataset.retro)return retroLab.input(t)
  if(t.dataset.priority||t.dataset.estimate)return priorityLab.input(t)
  if(t.dataset.grow)return growthLab.input(t)
@@ -850,6 +887,10 @@ document.addEventListener('click',e=>{
  if(a==='outline'&&keys.includes(b)&&courses[Number(i)]){
   return popup(curricula[b].name+' · 실습 순서',outline(project(b),+i,ui))
  }
+ if(a==='mt')return meetingLab.click(b,i)
+ if(a==='ab')return experimentLab.click(b,i)
+ if(a==='rp')return reportLab.click(b,i)
+ if(a==='iq')return inspection.click(b,i)
  if(a==='idea')return ideas.click(b,i,idKey.split(':')[3])
  if(a==='rt')return retroLab.click(b,i)
  if(a==='pr')return priorityLab.click(b,i)
@@ -879,7 +920,7 @@ document.addEventListener('click',e=>{
  }
  if(a==='restore')return adjust(t,scratch,true)
  if(a==='close')return modal.close()
- if(a==='privacy')return popup('학습과 기록 저장','<p>기본 사례에서 진행 저장을 켜면 답과 입력한 이유가 이 브라우저에 남아요. 결과 화면에서 학습 기록 저장을 누르면 진도를 지우고 답과 해설을 성장 기록에 남겨요. 아이디어 발굴은 사례와 방법별로 한 장씩, 목표 카드와 실행 계획서, 성장 메모, 우선순위 결정서, 회고 노트는 각각 사례별로 한 장씩 저장할 수 있어요. 내 관찰 노트는 한 장을 고쳐 써요. 저장 버튼을 누른 내용만 남아요. 새로 저장하면 이전 내용을 덮어써요. 저장하지 않은 진행 상황과 답은 새로고침하면 사라져요.</p><p>업무 점검 AI는 이 기기 안에서 짧은 문장의 주제와 근거를 분류하고, 알맞은 질문을 골라 줘요. 입력한 문장을 외부로 보내거나 학습에 사용하지 않아요.</p><p>공용 기기에는 저장하지 마세요. 다른 기기와 동기화되지 않으며 브라우저 데이터를 지우면 기록이 사라져요.</p>')
+ if(a==='privacy')return popup('학습과 기록 저장','<p>기본 사례에서 진행 저장을 켜면 답과 입력한 이유가 이 브라우저에 남아요. 결과 화면에서 학습 기록 저장을 누르면 진도를 지우고 답과 해설을 성장 기록에 남겨요. 상품 검수와 회원가입 실험은 각각 기본 사례와 별도로 진행 중인 진도 한 건과 결정서 한 장을 저장할 수 있어요. 결정서를 저장하면 해당 진도는 지워져요. 실무 회의는 불러온 실험 수치와 첫 결정을 포함해 진도 한 건과 회의록 한 장을 저장할 수 있어요. 회의록을 저장하면 회의 진도를 지워요. 보고서 검토에서는 보고서별로 중간 진도와 완성한 검토본을 한 건씩 저장할 수 있어요. 검토본 저장 시 해당 보고서의 중간 진도는 지워져요. 아이디어 발굴은 사례와 방법별로 한 장씩, 목표 카드와 실행 계획서, 성장 메모, 우선순위 결정서, 회고 노트는 각각 사례별로 한 장씩 저장할 수 있어요. 내 관찰 노트는 한 장을 고쳐 써요. 저장 버튼을 누른 내용만 남아요. 새로 저장하면 이전 내용을 덮어써요. 저장하지 않은 진행 상황과 답은 새로고침하면 사라져요.</p><p>업무 점검 AI는 이 기기 안에서 짧은 문장의 주제와 근거를 분류하고, 알맞은 질문을 골라 줘요. 입력한 문장을 외부로 보내거나 학습에 사용하지 않아요.</p><p>공용 기기에는 저장하지 마세요. 다른 기기와 동기화되지 않으며 브라우저 데이터를 지우면 기록이 사라져요.</p>')
  if(a==='start'){
   const target=state(b)
   target.guided=i!=='direct'

@@ -71,7 +71,7 @@ test('기한이 된 미회고 기록이 최우선이며, 회고 완료시 진행
 })
 test('세 사례 완료 후 재접속하면 최근 질문과 저장한 판단을 바로 연다',()=>{
  const {hero,page,menu}=see({},records)
- assert.match(hero,/세 가지 사례를 모두 마쳤어요/)
+ assert.match(hero,/기본 사례 세 가지를 모두 마쳤어요/)
  assert.match(hero,/take:load/)
  assert.doesNotMatch(hero,/첫 사례 시작하기/)
  assert.equal((page.match(/class="card-state"[^>]*>내 판단 다시 보기/g)||[]).length,3)

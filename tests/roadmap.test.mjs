@@ -10,9 +10,9 @@ const ui={icon:()=>'',esc:v=>String(v).replaceAll('<','&lt;').replaceAll('"','&q
 const model=(data={},records=[])=>overview(k=>data[k]||{step:0,part:0},records,'2026-12-14')
 const active={step:1,part:0,started:true}
 const m=model()
-test('12개 주제에서 38개 개념과 학습 가능한 사례, 앞으로의 과정이 구분된다',()=>{
- assert.equal(areas.length,12)
- assert.equal(new Set(areas.map(item=>item.title)).size,12)
+test('16개 주제에서 57개 개념과 학습 가능한 사례, 앞으로의 과정이 구분된다',()=>{
+ assert.equal(areas.length,16)
+ assert.equal(new Set(areas.map(item=>item.title)).size,16)
  assert.equal(subjects.length,4)
  assert.deepEqual([...new Set(areas.flatMap(a=>a.ids))].sort(),Object.keys(lessons).sort())
  const html=roadmap(m,'',ui,illustration)
@@ -23,7 +23,7 @@ test('12개 주제에서 38개 개념과 학습 가능한 사례, 앞으로의 �
   const page=topicBody(a,m,ui)
   assert.ok(page.includes(a.now)&&page.includes(a.later))
   assert.ok(page.includes(a.planned?'정규 과정 준비 중':'심화 과정 준비 중'))
-  assert.ok(page.includes(a.key?'#learn/'+a.key:'#check'))
+  assert.ok(page.includes(['inspection','reports','experiment','meeting'].includes(a.key)?'#'+a.key:a.key?'#learn/'+a.key:'#check'))
   if(!a.key)assert.ok(page.includes('#records'))
   for(const id of a.ids){
    assert.ok(groups[a.key].includes(id))
@@ -115,7 +115,7 @@ test('로드맵 선택과 필터 변경은 진도를 만들지 않는다. 개념
  follow('#cases/review')
  assert.match(main.innerHTML,/사례 1개/)
  click('clearCases')
- assert.match(main.innerHTML,/사례 3개/)
+ assert.match(main.innerHTML,/사례 7개/)
  click('levelHelp')
  assert.match(modal.innerHTML,/계산 없이/)
  click('close')
@@ -133,7 +133,8 @@ test('로드맵 선택과 필터 변경은 진도를 만들지 않는다. 개념
  }
  for(const text of ['단기 계획','중기계획','장기 계획','실행 로드맵','SWOT','가드레일']){
   handlers.input({target:{dataset:{},id:'caseQuery',value:text}})
-  assert.equal(nodes['#hitCount'].textContent,'사례 3개')
+  assert.equal(nodes['#hitCount'].textContent,text==='가드레일'?'사례 4개':'사례 3개')
+  if(text==='가드레일')assert.match(nodes['#caseResults'].innerHTML,/#experiment/)
   assert.match(nodes['#caseResults'].innerHTML,/#strategy\/review/)
  }
  for(const text of ['AARRR','OMTM','북극성 지표','성장 전략','리텐션']){
@@ -148,7 +149,7 @@ test('로드맵 선택과 필터 변경은 진도를 만들지 않는다. 개념
  assert.match(main.innerHTML,/1분 체험 시작하기/)
  assert.equal(writes,0)
  follow('#cases')
- assert.match(main.innerHTML,/사례 3개/)
+ assert.match(main.innerHTML,/사례 7개/)
  click('start:lesson:direct')
  assert.match(main.innerHTML,/aria-checked="false"/)
  follow('#roadmap')

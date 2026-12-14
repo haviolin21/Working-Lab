@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import {keys,flat} from '../dist/study.mjs'
 import {lessons,groups,conceptAt,lessonCard,mini,purpose,matching} from '../dist/understand.mjs'
 const ui={icon:()=>'',act:(key,label,style,attrs='')=>`<button data-do="${key}" ${attrs}>${label}</button>`}
-test('세 사례의 모든 개념에 왜 쓰는지, 예시, 흔한 오해, 업무 질문이 있다',()=>{
+test('일곱 사례의 모든 개념에 왜 쓰는지, 예시, 흔한 오해, 업무 질문이 있다',()=>{
  const ids=Object.values(groups).flat()
- assert.equal(ids.length,38)
+ assert.equal(ids.length,57)
  assert.deepEqual(ids.slice().sort(),Object.keys(lessons).sort())
  for(const id of ids){
   const a=lessons[id],body=lessonCard(id,ui)
@@ -47,5 +47,5 @@ test('용어를 몰라도 상황으로 찾는다',()=>{
  assert.deepEqual(matching('문의'),['load','frequency','repeat','capacity'])
  assert.ok(matching('우선순위').includes('matrix'))
  assert.deepEqual(matching('오타테스트'),[])
- assert.equal(matching('').length,38)
+ assert.equal(matching('').length,57)
 })

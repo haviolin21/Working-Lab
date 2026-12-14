@@ -1,9 +1,18 @@
+import {meetingGuides} from './meeting-concepts.mjs'
+import {experimentGuides} from './experiment-concepts.mjs'
+import {reportGuides} from './report-concepts.mjs'
+import {reportFor} from './reports.mjs'
 import {lessons,groups,worked,matching} from './understand.mjs'
 import {curricula} from './study.mjs'
 import {figure} from './visuals.mjs'
 
 // Models use the same values as the worked examples, with no personal inputs.
 export const guides={
+ ...reportGuides,
+ ...meetingGuides,
+ ...experimentGuides,
+ accuracy:['올바른 판단 수 ÷ 전체 판단 수 × 100','100건 중 정상 상품 3건을 잘못 막았어요.','100건 중 잘못된 상품 3건을 승인했어요.','다른 실수가 없었다면 정확도는 둘 다 97%예요. 고객과 판매자가 겪는 불편은 달라요.','recheck guardrail','accuracyCheck'],
+ recheck:['위험 신호 찾기 · 가능한 작업량 계산 · 놓친 오류 비교','라벨이 안 보이는 상품을 사람이 다시 살펴봐요.','모든 상품을 다시 보면 시간이 부족해요.','같은 상품을 대상으로 두 방법의 오류 수와 작업 시간을 비교해요.','accuracy capacity','recheckCheck'],
  lean:['가장 불확실한 예상 → 작은 시도 → 관찰 → 다음 결정','다섯 명이 사고 싶다고 했어요.','한 판만 구웠더니 두 명이 샀어요.','바로 더 굽기 전에 못 산 사람의 이유를 듣고 시간을 바꿔 봐요.','hypothesis mvp','initial'],
  interview:['최근에 겪은 상황 → 실제 행동 → 멈춘 이유','“작게 포장하면 사시겠어요?”','“마지막으로 그냥 돌아온 날, 무슨 일이 있었나요?”','앞 질문에는 예의상 좋다고 답하기 쉬워요. 뒤 질문으로 당시 무엇을 보고 망설였는지 들을 수 있어요.','pain jtbd','question'],
  observe:['행동의 순서 → 멈춘 순간 → 지금 쓰는 대안','“저분은 모임이 부담스러운가 봐요.”','“두 모임 사이를 오가다가 혼자 출발했어요.”','두 번째 문장은 같은 장면을 본 다른 사람과 대조할 수 있어요. 이유는 더 알아봐야 해요.','pattern interview','observeCheck'],
@@ -44,6 +53,8 @@ export const guides={
  capacity:['한 사람이 시간 안에 끝낼 수 있는 건수 × 동시에 일하는 사람 수','한 건에 10분이면 한 사람은 한 시간에 6건','둘이서 12건까지 처리해도 15건이 들어오면 3건이 남아요.','가능한 양과 들어온 양을 같은 시간대끼리 비교해요. 평균 처리 시간만으로 실제 대기 시간을 확정할 수는 없어요.','load frequency','capacityCheck','capacity']
 }
 export const situations=[
+ ['실험을 얼마나 오래 할까요?',/실험설계|성공기준|최소검출|유의성|실험기간|실험을얼마나|ab테스트|가설수립/,'hypothesis splitTest mde duration significance decisionRule'],
+ ['보고서의 숫자가 맞는지 궁금해요',/보고서|판단오류|숫자가맞|데이터해석/,'baseRate median simpson selection survivor sampleSize vanity season causal'],
  ['회고를 어떻게 시작할까요?',/회고|실행후검토|주간회의|주간점검|다음시도/,'aar wbr kpt'],
  ['먼저 할 일을 못 고르겠어요',/우선순위|뭐부터|먼저할일|무엇부터|작업순서|효과노력/,'rice ice matrix'],
  ['어디부터 성장시킬까요?',/성장전략|집중할지표|지금가장중요|북극성|해적지표|리텐션|성장시킬/,'aarrr omtm northstar'],
@@ -81,8 +92,9 @@ export function entry(id,values,{link,act,icon},back){
  ${['aarrr','omtm','northstar'].includes(id)?link('growth',icon('chart',18)+'성장 전략 실습하기','btn white idea-primer'):''}
  ${['aar','wbr','kpt'].includes(id)?link('retro',icon('chart',18)+'성과와 회고 실습하기','btn white idea-primer'):''}
  ${['rice','ice','matrix'].includes(id)?link('priority',icon('notebook',18)+'우선순위 실습하기','btn white idea-primer'):''}
- <div class="study-link"><h2>${curricula[key].name}에서 확인해 보기</h2>
- ${act('retryOne:'+quiz+':'+key,'한 문제 풀어 보기','btn white')}${link('learn/'+key,'사례 전체 보기','plain')}</div>
+ ${['hypothesis','exp','guardrail','sampleSize','causal'].includes(id)?link('experiment','회원가입 A/B 실험 설계하기','btn white idea-primer'):''}
+ ${key==='meeting'?'<div class="study-link"><h2>가입 절차 개편 회의</h2>'+act('retryOne:'+quiz+':meeting','한 문제 풀어 보기','btn white')+link('meeting','회의 연습하기','btn')+'</div>':key==='experiment'?'<div class="study-link"><h2>회원가입 실험</h2>'+act('retryOne:'+quiz+':experiment','한 문제 풀어 보기','btn white')+link('experiment','실험 설계하기','btn white')+'</div>':key==='reports'?'<div class="study-link"><h2>'+reportFor(id).title+'</h2>'+act('retryOne:'+quiz+':reports','한 문제 풀어 보기','btn white')+link('reports/'+reportFor(id).id,'보고서로 연습하기','btn white')+'</div>':key==='inspection'?'<div class="study-link"><h2>상품 검수와 자동화</h2>'+act('retryOne:'+quiz+':inspection','한 문제 풀어 보기','btn white')+link('inspection','상품으로 연습하기','btn white')+'</div>':`<div class="study-link"><h2>${curricula[key].name}에서 확인해 보기</h2>
+ ${act('retryOne:'+quiz+':'+key,'한 문제 풀어 보기','btn white')}${link('learn/'+key,'사례 전체 보기','plain')}</div>`}
  <section class="take-home"><div class="eyebrow">내 업무에서 써 볼 질문</div><h2>${a.apply}</h2>
  ${act('take:'+id,'내 업무에 적용하기')}</section>
  </article><section class="related"><h2>이어지는 개념</h2>${related.split(' ').map(next=>link('concepts/'+next,`<span><small>${lessons[next].name}</small><b>${lessons[next].ask}</b></span>${icon('arrow',18)}`,'topic')).join('')}</section>

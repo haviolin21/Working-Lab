@@ -42,7 +42,17 @@ function q(topic,ask,options,right,why,advice=false){
 const runQs=Object.fromEntries(steps.map((x,i)=>[x.field,q(
  ['작은 실험','고객에게 질문하기','측정할 행동','결과 해석','다음 실험'][i],x.ask,x.options,[2,1,2,1,1][i],x.feedback,[0,1,4].includes(i)
 )]))
+import {meetingQuizzes} from './meeting-concepts.mjs'
+import {experimentQuizzes} from './experiment-concepts.mjs'
+import {reportQuizzes} from './report-concepts.mjs'
 export const books={
+ reports:reportQuizzes,
+ meeting:meetingQuizzes,
+ experiment:experimentQuizzes,
+ inspection:{
+  accuracyCheck:q('정확도','200건 중 정상 상품 4건을 잘못 막고 잘못된 상품 6건을 승인했어요. 나머지는 모두 맞게 처리했다면 정확도는 얼마일까요?', ['95%','97%','98%'],0,'두 종류의 실수를 합치면 10건이에요. 맞게 처리한 190건을 200건으로 나누면 95%예요.'),
+  recheckCheck:q('재검토 기준','한 건에 2분, 총 20분을 쓸 수 있어요. 잘못된 승인 3건 이상을 줄이려면 무엇을 다시 볼까요?', ['오류 2건을 바로잡을 수 있는 8건','오류 4건을 바로잡을 수 있는 10건','오류 5건을 바로잡을 수 있는 15건'],1,'20분 안에 최대 10건을 볼 수 있어요. 두 번째 방법만 시간과 품질 조건을 모두 지켜요.')
+ },
  startup:{
   warm:q('린 스타트업','쿠키를 매주 살 사람이 있을까요? 먼저 어떻게 알아볼까요?', ['매장을 계약하고 반응을 기다려요','두 주 동안 한 판씩 팔고 다시 산 사람을 세요'],1,['매장을 먼저 계약하면 손님이 다시 올지 모르는 상태에서 월세가 들어요. 두 번에 걸쳐 조금씩 팔아 보세요.','두 번째 주에 누가 다시 돈을 냈는지 보면, 가게를 열기 전에 단골이 생길지 확인할 수 있어요.'],true),
   ...runQs,

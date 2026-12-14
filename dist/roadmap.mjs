@@ -1,3 +1,14 @@
+import {meetingTile} from './meeting-view.mjs'
+import {meetingCase} from './meeting.mjs'
+import {experimentTile} from './experiment-view.mjs'
+import {experimentCase} from './experiment.mjs'
+import {meetingIds} from './meeting-concepts.mjs'
+import {experimentIds} from './experiment-concepts.mjs'
+import {reportTile} from './report-view.mjs'
+import {reportCase} from './reports.mjs'
+import {reportIds} from './report-concepts.mjs'
+import {inspectionTile} from './inspection-view.mjs'
+import {inspectionCase} from './inspection.mjs'
 import {workshop} from './workshop.mjs'
 import {lessons,groups} from './understand.mjs'
 
@@ -55,11 +66,19 @@ export const subjects=[
  ]},
  {title:'운영과 회고',icon:'notebook',areas:[
   {title:'운영 개선',question:'어느 시간대에 일이 밀릴까요?',key:'review',ids:['load','capacity'],
-   now:'오전과 오후에 들어온 문의를 한 시간 안에 처리할 수 있는지 비교하고, 투입할 인원을 조절해요.',later:'병목 개선, 표준화, 자동화와 서비스 수준 관리 · SLA'},
+   now:'오전과 오후에 들어온 문의를 한 시간 안에 처리할 수 있는지 비교하고, 투입할 인원을 조절해요.',later:'병목 개선, 표준화와 서비스 수준 관리 · SLA'},
   {title:'문제 해결',question:'같은 문제가 왜 반복될까요?',key:'review',ids:['frequency','repeat'],
    now:'주문당 문의와 같은 주문의 반복 문의를 구분해요. 원인을 단정하기 전에 무엇을 확인해야 할지 생각해 보세요.',later:'근본 원인 찾기와 문제 분해 · 5 Whys, MECE, 로직 트리'},
   {title:'성과와 회고',question:'다음 결정에는 무엇을 바꿔 볼까요?',key:'review',ids:['aar','wbr','kpt'],retro:true,
-   now:'실행 전 기대와 4주 뒤 결과를 비교해요(AAR). 주간 기록에서 단서를 찾고(WBR), 유지할 일과 문제를 정리한 뒤 다음 시도를 골라요(KPT).',later:'여러 팀의 회고를 모아 개선 과제와 담당자를 정하는 법'}
+   now:'실행 전 기대와 4주 뒤 결과를 비교해요(AAR). 주간 기록에서 단서를 찾고(WBR), 유지할 일과 문제를 정리한 뒤 다음 시도를 골라요(KPT).',later:'여러 팀의 회고를 모아 개선 과제와 담당자를 정하는 법'},
+  {title:'상품 검수와 자동화',question:'빨라진 만큼 품질도 지킬 수 있을까요?',key:'inspection',ids:['accuracy','recheck'],
+   now:'자동으로 승인한 상품에서 놓친 오류와 잘못 막은 정상 상품을 구분하고, 사람이 다시 볼 범위를 정해요.',later:'상품군별 위험을 반영한 표본 추출과 반복 검증'},
+  {title:'데이터 해석과 판단 오류',question:'보고서에 적힌 결론을 그대로 믿어도 될까요?',key:'reports',ids:reportIds,
+   now:'운영, 고객 조사, 캠페인 보고서에서 근거가 부족한 문장을 찾아요. 비교 기준을 바꿔 본 뒤 자료에 맞게 결론을 고쳐요.',later:'여러 고객 집단에서 결과 차이가 생긴 원인 검토하기'},
+  {title:'가설 수립과 실험 설계',question:'가입을 더 간단하게 만들면 구매가 늘어날까요?',key:'experiment',ids:experimentIds,
+   now:'회원가입 화면 두 가지를 비교할 대상을 정하고, 필요한 인원과 실험 기간을 계산해요. 결과를 보기 전에 성공과 중단 기준을 세워요.',later:'다양한 고객 집단에서 실험 결과가 달라지는 이유 분석하기'},
+  {title:'실무 회의와 설득',question:'실험 결과를 팀에 어떻게 설명할까요?',key:'meeting',ids:meetingIds,
+   now:'세 동료의 질문에 답하고, 고객 불편과 인력 제약을 고려해 실행 범위와 다음 판단 기준을 회의록에 남겨요.',later:'실행 결과를 다시 가져와 팀의 결정을 회고하기'}
  ]}
 ]
 export const areas=subjects.flatMap(s=>s.areas)
@@ -67,8 +86,10 @@ const pad=n=>String(n).padStart(2,'0')
 const targetOf=it=>it.active?'이어서 하기':it.done?'결과 보기':'시작하기'
 const courseState=it=>it.active?'진행 중':it.done?(it.result.short?'실전 완료':'완료'):''
 export const selectedCase=(model,selected)=>model.items.find(it=>it.key===selected)||model.current||model.next||model.items.find(it=>it.key===model.focus)||model.items[0]
-export function topicBody(area,model,{link,esc,icon}){
- const it=model.items.find(x=>x.key===area.key)
+export function topicBody(area,model,{link,esc,icon,inspectionStatus,reportStatus,experimentStatus,meetingStatus}){
+ const extra={meeting:[meetingCase,meetingStatus],reports:[reportCase,reportStatus],inspection:[inspectionCase,inspectionStatus],experiment:[experimentCase,experimentStatus]}[area.key]
+ const it=extra?{...extra[0],destination:area.key}:model.items.find(x=>x.key===area.key)
+ const label=extra?.[1]?.()||(it?targetOf(it):'')
  return `<div class="area-info"><h3>${area.question}</h3>
  <div class="current-study"><b>${area.planned?'먼저 익혀 둘 기초':'지금 해 볼 수 있어요'}</b>
  <p>${area.now}</p>
@@ -80,7 +101,7 @@ export function topicBody(area,model,{link,esc,icon}){
  ${area.strategy?link('strategy','실행 계획 세우기','btn'):''}
  ${it?`<div class="related-lessons">${area.ids.map(id=>link('concepts/'+id,lessons[id].name+icon('arrow',15),'term-shortcut')).join('')}</div>`:''}</div>
  <div class="next-study"><small>${area.planned?'정규 과정 준비 중':'심화 과정 준비 중'}</small><p>${area.later}</p></div>
- <div class="actions">${it?link(esc(it.destination),it.name+' '+targetOf(it),area.discovery||area.goals||area.strategy||area.growth||area.priority||area.retro?'plain':'btn'):link('records','성장 기록 보기','plain')+link('check','내 업무 점검하기')}</div></div>`
+ <div class="actions">${it?link(esc(it.destination),it.name+' '+label,area.discovery||area.goals||area.strategy||area.growth||area.priority||area.retro?'plain':'btn'):link('records','성장 기록 보기','plain')+link('check','내 업무 점검하기')}</div></div>`
 }
 
 // The SVG is a schematic line. The landmarks are focusable HTML buttons.
@@ -116,9 +137,11 @@ export function roadmap(model,selected,ui,illustration){
  const time=model.items.reduce((t,it)=>t+it.minutes,0)
  return `<div class="shell route-page">
  <div class="path-header"><h1>학습 로드맵</h1>${link('cases','사례 탐색'+icon('arrow',17),'section-link')}</div>
- <p class="lead">기본 사례 3개로 판단을 연습해 보세요. 아래의 프로젝트 실습에서는 한 사례를 선택해 아이디어부터 회고까지 이어갈 수 있어요.</p>
+ <p class="lead">기본 사례 3개로 판단을 연습하고 프로젝트 실습에서 아이디어부터 회고까지 이어가세요. 실험 설계, 실무 회의, 보고서 검토, 상품 검수는 따로 시작할 수 있는 응용 사례예요.</p>
  <div id="courseMap">${mapPanel(model,selected,ui,illustration)}</div>
  <div class="path-foot"><span>${icon('clock',16)}기본 사례 전체 약 ${time}분 · 실전만 마친 사례도 완료로 표시해요.</span>${act('privacy','진도 저장 안내','plain')}</div>
+ <div class="mt-pair">${experimentTile(ui,'road')}${meetingTile(ui,'road')}</div>
+ <div class="mt-pair">${reportTile(ui,'road')}${inspectionTile(ui,'road')}</div>
  ${workshop(ui)}
  <section class="subject-guide" aria-labelledby="area-title"><h2 id="area-title">주제별 학습 과정</h2>
  <p>${areas.length}개 주제에서 지금 배울 수 있는 기초와 앞으로 다룰 내용을 확인하세요.</p>
@@ -153,7 +176,8 @@ export function findCases(items,filters={}){
  return items.filter(it=>{
   if(!filterTypes.every(([key])=>!filters[key]||fieldsFor(it,key).includes(filters[key])))return false
   if(!q)return true
-  const words=['AAR','KPT','WBR','주간 점검','회고 노트','주간 실적','우선순위 정하기','우선순위 결정서','RICE','ICE','효과 노력 매트릭스','영향도','impact effort matrix','작업일','성장 메모','AARRR','OMTM','북극성 지표','노스스타','집중 지표','해적 지표','유입','활성화','리텐션','성장 진단','고객 유지','성장 전략','전략과 계획','단기 계획','중기 계획','장기 계획','단기 중기 장기 계획','실행 로드맵','실행 계획서','SWOT','가드레일','목표 설정','OKR','KPI','SMART','목표 카드','주변 관찰','관찰법','현장 관찰','데이터 분석','기록 분석','아이디어 발굴','고객의 불편','JTBD','고객 인터뷰','페인 포인트',it.name,it.domain,it.line1+it.line2,it.goal,it.benefit,it.keywords,it.industry,it.level,...it.topics,...it.roles,...it.needs,
+  const common=['inspection','reports','experiment','meeting'].includes(it.key)?[]:['AAR','KPT','WBR','주간 점검','회고 노트','주간 실적','우선순위 정하기','우선순위 결정서','RICE','ICE','효과 노력 매트릭스','영향도','impact effort matrix','작업일','성장 메모','AARRR','OMTM','북극성 지표','노스스타','집중 지표','해적 지표','유입','활성화','리텐션','성장 진단','고객 유지','성장 전략','전략과 계획','단기 계획','중기 계획','장기 계획','단기 중기 장기 계획','실행 로드맵','실행 계획서','SWOT','가드레일','목표 설정','OKR','KPI','SMART','목표 카드','주변 관찰','관찰법','현장 관찰','데이터 분석','기록 분석','아이디어 발굴','고객의 불편','JTBD','고객 인터뷰','페인 포인트']
+  const words=[...common,it.name,it.domain,it.line1+it.line2,it.goal,it.benefit,it.keywords,it.industry,it.level,...it.topics,...it.roles,...it.needs,
    ...groups[it.key].map(id=>lessons[id].name),...areas.filter(a=>a.key===it.key&&!a.planned).map(a=>a.title)]
   return words.some(word=>normalize(word).includes(q))
  })

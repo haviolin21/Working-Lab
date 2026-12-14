@@ -36,7 +36,7 @@ test('모든 화면의 진행 순서와 남은 수, 단축 경로를 확인한�
 import {guides,entry,searchTerms,situations} from '../dist/glossary.mjs'
 import {books} from '../dist/study.mjs'
 import {groups,lessons} from '../dist/understand.mjs'
-test('38개 개념의 상세 설명과 연결된 복습 문제, 실습, 관련 개념을 확인한다',()=>{
+test('57개 개념의 상세 설명과 연결된 복습 문제, 실습, 관련 개념을 확인한다',()=>{
  const ui={link:v=>v,act:v=>v,icon:()=>''}
  for(const [key,ids] of Object.entries(groups)){
   for(const id of ids){

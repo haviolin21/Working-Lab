@@ -1,3 +1,11 @@
+import {meetingTile} from './meeting-view.mjs'
+import {meetingCase} from './meeting.mjs'
+import {experimentTile} from './experiment-view.mjs'
+import {experimentCase} from './experiment.mjs'
+import {reportTile} from './report-view.mjs'
+import {inspectionTile} from './inspection-view.mjs'
+import {inspectionCase} from './inspection.mjs'
+import {reportCase} from './reports.mjs'
 import {workshop,moreForCase,matchingCourse} from './workshop.mjs'
 import {profiles,filterTools,findCases,relatedPlan} from './roadmap.mjs'
 import {reviewOption,continueWork,drills} from './growth.mjs'
@@ -114,7 +122,7 @@ function cover(model,ui,project){
   action=link(v.url,icon('play',17)+v.name+' 시작하기')
  }else if(!next){
   style='reflect'
-  eyebrow=icon('tick',18)+'세 가지 사례를 모두 마쳤어요'
+  eyebrow=icon('tick',18)+'기본 사례 세 가지를 모두 마쳤어요'
   heading='배운 질문 하나를<br><em>내 일에 써 볼까요?</em>'
   description=prompt?esc(prompt.takeQuestion):'지금 고민 중인 결정과 그 이유를 적고, 더 확인할 근거를 찾아보세요.'
   action=prompt?act('take:'+prompt.focusId,icon('pen',18)+'내 업무에 적용하기'):link('check',icon('pen',18)+'내 업무 점검하기')
@@ -186,6 +194,9 @@ export function dashboard(model,records,ui){
  return `<div class="shell dashboard">
  ${intro?firstVisit(ui):cover(model,ui,showProject)}
  ${inProgress?start:basics}
+ <section class="study-section"><div class="section-heading"><h2>실무 판단 연습</h2>${link('cases','모든 사례 보기','section-link')}</div>
+ <div class="mt-pair">${experimentTile(ui)}${meetingTile(ui)}</div>
+ <div class="mt-pair">${reportTile(ui)}${inspectionTile(ui)}</div></section>
  ${continueWork(records,ui,model.due[0]?.id)}
  ${reviewOption(records,ui)}
  ${!drills(records).length&&!records.some(r=>r.source==='free')?revisit(model,records,ui):''}
@@ -215,19 +226,21 @@ function options(it,{link,act,icon,esc}){
  }
  return `<div class="catalog-buttons">${primary}${choices}</div>`
 }
+export const catalogueItems=items=>[meetingCase,experimentCase,reportCase,inspectionCase,...items]
 export function catalogue(model,ui,filters={}){
- const {link,icon}=ui
+ const {link,icon}=ui,items=catalogueItems(model.items)
  return `<div class="shell catalogue">
  <div class="path-header"><h1>사례 탐색</h1>${link('roadmap',icon('route',18)+'학습 로드맵','section-link map-shortcut')}</div>
  <p class="lead">지금 고민하는 일과 비슷한 사례를 찾아보세요. 설명을 보며 시작하거나 실전만 골라 풀 수 있어요.</p>
- ${filterTools(model.items,filters,ui)}
- <div id="caseResults">${caseResults(findCases(model.items,filters),ui,filters.text||filters.need)}</div></div>`
+ ${filterTools(items,filters,ui)}
+ <div id="caseResults">${caseResults(findCases(items,filters),ui,filters.text||filters.need)}</div></div>`
 }
 export function caseResults(items,ui,text){
  if(!items.length)return `<section class="panel empty no-cases"><h2>조건에 맞는 사례가 없어요</h2>
  ${relatedPlan(text,ui)||'<p>‘쿠폰’, ‘인력’, ‘가설’처럼 짧은 단어로 검색하거나 선택한 조건을 줄여 보세요.</p>'}
  <div class="actions">${ui.act('allCases','전체 사례 보기')}${ui.link('roadmap','주제별 과정 보기','btn white')}</div></section>`
- return `${matchingCourse(items,ui,text)}<div class="catalog-list">${items.map(it=>`<article class="catalog-item art-${it.key}">
+ const core=items.filter(it=>!['inspection','reports','experiment','meeting'].includes(it.key))
+ return `${core.length?matchingCourse(core,ui,text):''}<div class="catalog-list">${items.map(it=>it.key==='meeting'?meetingTile(ui,'catalog'):it.key==='experiment'?experimentTile(ui,'catalog'):it.key==='reports'?reportTile(ui,'catalog'):it.key==='inspection'?inspectionTile(ui,'catalog'):`<article class="catalog-item art-${it.key}">
  <div class="catalog-art">${illustration(it.key)}</div>
  <div class="catalog-text">${meta(it,ui)}
  <h2>${it.line1} ${it.line2}</h2><p>${it.benefit}</p>
