@@ -41,7 +41,7 @@ function fit(classes){
  }
 }
 const domain=fit(domains),signal=fit(signals)
-export const labels={startup:'참여와 수요',lesson:'판매와 수익',review:'고객 상담',general:'일반 업무'}
+export const labels={startup:'참여와 수요',lesson:'판매와 수익',review:'고객 상담',inspection:'상품 검수와 자동화',general:'일반 업무'}
 const perspectives={
  startup:[
  ['신청자 중 몇 명이 약속한 행동까지 했나요?','신청과 실제 참여','같은 사람들의 신청 수와 실제 참여 수를 따로 세어 봐요.'],
@@ -55,6 +55,10 @@ const perspectives={
  ['문의가 몰리는 시간에 처리할 일이 몇 분이나 되나요?','시간대별 업무량','시간대별 문의 건수에 평균 처리 시간을 곱하고 밀린 문의도 확인해요.'],
  ['같은 기간에 주문 수도 변했나요?','주문 100건당 문의','같은 기준으로 문의 건수를 주문 수로 나눠 100을 곱한 뒤 두 기간을 비교해요.'],
  ['한 번에 해결되지 않은 문의가 어떤 유형에 몰리나요?','반복 문의','같은 주문에 다시 들어온 문의를 사유별로 나눠 첫 답변을 살펴봐요.']],
+ inspection:[
+ ['검수 시간이 줄어도 고객이 잘못된 상품을 받는 일은 늘지 않을까요?','정확도','같은 상품을 수동과 자동으로 각각 검수하고 오류를 놓친 건수와 정상 상품을 막은 건수를 따로 비교해요.'],
+ ['검수가 빨라진 이유가 자동화 때문인지, 쉬운 상품이 많아져서인지 어떻게 알 수 있을까요?','공평한 비교','같은 종류와 난이도의 상품을 나눠 두 방식의 처리 시간과 오검수 비율을 함께 비교해요.'],
+ ['어떤 상품은 자동으로 승인하고 어떤 상품은 사람이 다시 확인할까요?','재검토 기준','오류를 놓쳤을 때 피해가 큰 상품부터 사람이 다시 확인하고, 남은 오류와 추가로 걸린 시간을 기록해요.']],
  general:[
  ['이번 결정으로 어떤 결과가 달라지길 바라나요?','기대하는 변화','현재와 목표를 같은 단위로 적고 언제 확인할지 정해요.'],
  ['다른 조건도 같이 바뀌지 않았나요?','공평한 비교','같은 기간에 조건을 바꾸지 않은 대상과 비교해요.'],
@@ -66,13 +70,24 @@ const hints={
  lesson:{volume:'판매량이 바뀌면 총비용도 바뀌어요. 기존 주문에도 할인 비용이 들었는지 확인해요.',economics:'남는 돈에 주목했어요. 다음에는 평소만큼 남기는 데 필요한 주문 수를 미리 계산해 봐요.',cause:'바뀐 시점에 다른 행사나 광고가 있었다면 같은 시기의 비교 대상이 도움이 돼요.'},
  general:{volume:'변화량만 보고 결정하기 전에 전체 대상의 규모나 기간도 함께 달라졌는지 확인해요.',opinion:'좋은 반응이 실제 행동으로 이어지는지 작은 규모로 먼저 시험해 봐요.',cause:'한 번에 여러 조건을 바꾸면 어떤 변화가 영향을 줬는지 구분하기 어려워요.'}
 }
+const inspectionTips=[
+ '정확도가 같아도 오류 상품을 통과시키면 고객이 피해를 보고, 정상 상품을 막으면 판매자가 기회를 잃어요. 두 실수를 나눠 봐야 해요.',
+ '상품 구성이 다르면 자동화 효과와 난이도 차이가 섞여요. 비교할 조건을 먼저 맞춰 보세요.',
+ '전부 다시 보면 시간이 줄지 않아요. 사람이 확인할 수 있는 양과 놓치면 안 되는 오류를 먼저 정해 보세요.'
+]
+function inspectionTopic(text){
+ const q=text.replace(/\s+/g,'')
+ return /오검수|상품검수|검수(?:를|의|에|과정|업무)?자동화|자동검수|검수(?:처리)?(?:시간|속도|효율|정확도|기준|품질|인력)|오승인|오반려/.test(q)||
+  /검수/.test(q)&&/상품|자동화|재검토|라벨|옵션|품질/.test(q)
+}
 export function coach(title,reason,override,topic,manualFocus){
  const guess=domain(title)||'general'
  const kind=signal(reason)
- const inferred=guess==='general'&&kind!=='general'?domain(reason):guess
+ const inferred=inspectionTopic(title+' '+reason)?'inspection':guess==='general'&&kind!=='general'?domain(reason):guess
  const key=Object.hasOwn(labels,override)?override:inferred
  const choices=perspectives[key]
  const suggested=kind==='cause'?1:({startup:'behavior',lesson:'economics',review:'load'})[key]===kind?2:0
  const focus=manualFocus??topic??suggested
+ if(key==='inspection')return {key,kind,inferred,choices,focus,tip:inspectionTips[focus]}
  return {key,kind,inferred,choices,focus,tip:(focus===suggested&&hints[key][kind])||['먼저 판단에 쓸 기준을 정하면 다음에 무엇을 확인할지 분명해져요.','변화의 효과를 알고 싶다면 바꾸지 않은 대상과도 비교해 보세요.','판단을 실행하기 전에 한 가지 더 확인해 보세요.'][focus]}
 }

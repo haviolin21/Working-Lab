@@ -103,7 +103,7 @@ export function planning({ui,ideas,render,modal,notify,confirmBox}){
   const s=drafts[k],g=goals[k],n=Number(arg)
   const focus='goal:'+action+(arg==null?'':':'+arg)
   if(['reset','delete'].includes(action)&&storyKeys.includes(arg)){
-   if(action==='reset')return confirmBox(stories[arg].title+' 목표를 초기화할까요?','이 사례의 목표 카드만 지워요. 아이디어 노트는 남아요.','goal:delete:'+arg,'초기화하기')
+   if(action==='reset')return confirmBox(stories[arg].title+' 목표를 초기화할까요?',modifiedGoal(arg)?'저장한 목표와 이 탭에서 수정 중인 목표를 모두 지워요. 아이디어 노트와 다른 사례는 남아요.':'이 사례의 목표만 지워요. 아이디어 노트와 다른 사례는 남아요.','goal:delete:'+arg,'초기화하기')
    modal.close()
    if(!persist(goalKey(arg),null))return
    delete saved[arg];delete drafts[arg]
@@ -146,15 +146,33 @@ export function planning({ui,ideas,render,modal,notify,confirmBox}){
   if(action==='metric')document.querySelector('[data-do="'+focus+'"]')?.parentElement?.scrollIntoView?.({block:'nearest'})
  }
  const hasNotes=()=>!!fieldSaved.seen||storyKeys.some(key=>saved[key])
+ const modifiedGoal=key=>!!(saved[key]&&drafts[key])&&JSON.stringify(saved[key])!==JSON.stringify(drafts[key])
+ const fieldPending=()=>JSON.stringify(field)!==JSON.stringify(fieldSaved)
+ function goalRow(key){
+  const value=saved[key],name=stories[key].title,changed=modifiedGoal(key)
+  const label=changed?'목표 설정 이어서 작성':value.step===3?'목표 카드':'목표 설정 이어서 하기'
+  const metric=goals[key].options[value.metric]?.[0]
+  return `<div class="record-goal">
+   ${changed?'<span class="status">저장 후 수정 중</span>':''}
+   ${link('goals/'+key,icon('flag',17)+name+' · '+label,'plain')}
+   ${act('goal:reset:'+key,'삭제','plain',`aria-label="${name} 목표 카드 삭제"`)}
+   ${changed?`<details><summary>저장본 보기</summary>
+    <p><b>목표</b> ${esc(value.objective)||'입력 전'}</p><p><b>할 일</b> ${esc(value.action)||'입력 전'}</p>
+    ${metric?`<p><b>선택한 지표</b> ${esc(metric)}</p>`:''}
+    ${value.step>=2?`<p><b>목표 수치</b> ${value.weeks}주 차에 ${value.target}%</p>`:''}
+    ${value.why?`<p><b>설정 이유</b> ${esc(value.why)}</p>`:''}
+   </details>`:''}</div>`
+ }
  function records(){
-  if(!hasNotes())return ''
+  const items=storyKeys.filter(key=>saved[key]&&!modifiedGoal(key))
+  if(!fieldSaved.seen&&!items.length)return ''
   return `<section class="idea-records"><h2>내 관찰과 목표</h2>
   ${fieldSaved.seen?`<div>${link('fieldnote',icon('pen',17)+'내 관찰 노트 · '+esc(fieldSaved.seen.slice(0,34)),'plain')}${act('fieldnote:reset','삭제','plain','aria-label="내 관찰 노트 삭제"')}</div>`:''}
-  ${storyKeys.filter(key=>saved[key]).map(key=>`<div>${link('goals/'+key,icon('flag',17)+stories[key].title+(saved[key].step===3?' · 목표 카드':' · 목표 설정 이어서 하기'),'plain')}${act('goal:reset:'+key,'삭제','plain',`aria-label="${stories[key].title} 목표 카드 삭제"`)}</div>`).join('')}</section>`
+  ${items.map(goalRow).join('')}</section>`
  }
  function forStrategy(key){
   const v=drafts[key]?.step===3?drafts[key]:saved[key]
   return v?.step===3?structuredClone(v):null
  }
- return {snapshot:key=>({touched:progress.time(goalKey(key)),draft:drafts[key],saved:saved[key]}),page,fieldPageView,fieldClick,input,click,records,hasNotes,forStrategy}
+ return {snapshot:key=>({touched:progress.time(goalKey(key)),draft:drafts[key],saved:saved[key]}),page,fieldPageView,fieldClick,input,click,records,hasNotes,forStrategy,modifiedGoal,goalRow,fieldPending}
 }

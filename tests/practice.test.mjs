@@ -20,8 +20,8 @@ async function lab(seed=[]){
  const handlers={},listen=(name,cb)=>handlers[name]=cb
  const main={querySelector(){return null},classList:{toggle(){}},focus(){}}
  const modal={showModal(){this.open=true},close(){this.open=false},querySelector(){return null}}
- const err={textContent:''},store=new Map(seed),toasts={classList:{add(){},remove(){}}}
- const nodes={main,dialog:modal,'#header':{},'.idea-error':err,'#toast':toasts}
+ const err={textContent:'',scrollIntoView(){}},store=new Map(seed),toasts={classList:{add(){},remove(){}}}
+ const nodes={main,dialog:modal,'#actionError':err,'#workError':err,'#error':err,'#coaching details':{},'#advice':{},'[name=action]':{focus(){}},'#findTerm':{},'#topicResult':{},'#header':{},'.idea-error':err,'#toast':toasts}
  globalThis.document={querySelector:q=>nodes[q]||null,addEventListener:listen}
  globalThis.window={addEventListener:listen,scrollTo(){},scrollY:0}
  globalThis.location=new URL('https://example.test/#discovery')
@@ -41,7 +41,11 @@ async function lab(seed=[]){
  }
  await import('../dist/app.js?practice='+(++run))
  const save=()=>handlers.change({target:{id:'saveProgress',checked:true}})
- return {store,click,write,view,follow,err,save}
+ const search=value=>{
+  handlers.input({target:{id:'findTerm',dataset:{},value}})
+  return nodes['#topicResult'].innerHTML
+ }
+ return {store,click,write,view,follow,err,save,search,header:()=>nodes['#header'].innerHTML}
 }
 
 test('모든 발굴 방법의 진입 경로와 개념 검색을 연결하며 첫 화면은 진도를 만들지 않는다',async()=>{
@@ -1248,4 +1252,734 @@ test('로드맵 · 3분 실습에서 넘어온 쿠폰 위치와 기본 진도가
  }
  assert.match(b.follow('lesson'),/쿠폰을 1,000원으로 줄여 볼까요/)
  assert.deepEqual([...b.store],[...a.store])
+})
+
+test('R01 · 재접속과 수동 선택 모두 주제에서 프로젝트 카드와 같은 사례·단계로 연결한다',async()=>{
+ const kinds=['discovery/methods','goals','strategy','growth','priority','retro']
+ const topics=[0,2,3,4,8,11]
+ for(const [k,name] of [['startup','러닝 모임'],['lesson','쇼핑몰 쿠폰'],['review','고객 문의']]){
+  const a=await lab()
+  saveGoal(a,k)
+  for(const manual of [false,true]){
+   for(const [i,topic] of topics.entries()){
+    const b=await lab([...a.store])
+    let page=b.follow('roadmap')
+    if(manual){
+     b.click('project:'+(k==='startup'?'lesson':'startup'))
+     page=b.click('project:'+k)
+    }
+    const url=kinds[i]+'/'+k
+    assert.ok(page.includes('class="ws-link" href="#'+url+'"'))
+    const modal=b.click('area:'+topic)
+    assert.ok(modal.includes('href="#'+url+'">'+name+' · '),url)
+    assert.ok(b.follow(url).includes('class="current" href="#'+url+'"'),url)
+    if(topic===2)assert.match(b.view(),new RegExp('직접 쓴 목표 '+k))
+    assert.deepEqual([...b.store],[...a.store])
+   }
+  }
+ }
+})
+test('R02 · 수요 검증과 문제를 찾는 방법의 링크를 구분하고 각 목적지를 미리 알려 준다',async()=>{
+ const a=await lab()
+ for(const k of ['startup','lesson','review']){
+  a.follow('roadmap');a.click('project:'+k)
+  const info=a.click('area:1')
+  assert.doesNotMatch(info,/발견한 문제를 실험으로 옮기기/)
+  assert.match(info,/href="#learn\/startup">러닝 모임으로 수요 확인하기/)
+  assert.ok(info.includes('href="#discovery/methods/'+k+'"'))
+  assert.match(info,/문제를 찾는 세 가지 방법 보기/)
+  assert.match(a.follow('discovery/methods/'+k),/아이디어를 어디서 찾을까요/)
+  assert.match(a.follow('learn/startup'),/러닝 모임/)
+ }
+ assert.equal(a.store.size,0)
+})
+test('R03 · 기본 사례 수와 가장 최근의 응용 또는 프로젝트 작업을 분리해 표시한다',async()=>{
+ const a=await lab()
+ assert.doesNotMatch(a.follow('roadmap'),/road-resume/)
+ saveGoal(a,'review')
+ assert.match(a.follow('roadmap'),/class="road-resume" href="#goals\/review"/)
+ for(const [url,answer,save] of appliedActions){
+  a.follow(url);a.click(answer)
+  const here=a.follow('roadmap')
+  assert.match(here,/응용 사례 · 이 탭에서 작성 중/)
+  assert.ok(here.includes('class="road-resume" href="#'+url+'"'))
+  a.follow(url);a.click(save)
+  const stored=a.follow('roadmap')
+  assert.match(stored,/응용 사례 · 진행 저장/)
+  assert.match(stored,/기본 사례 0 \/ 3 완료/)
+  assert.equal(stored.match(/class="road-resume"/g).length,1)
+ }
+ const b=await lab([...a.store])
+ assert.match(b.follow('roadmap'),/class="road-resume" href="#reports\/ops"/)
+ saveGoal(b,'lesson')
+ const c=await lab([...b.store])
+ const map=c.follow('roadmap')
+ assert.match(map,/class="road-resume" href="#goals\/lesson"/)
+ assert.match(map,/쇼핑몰 쿠폰 · 목표 설정/)
+ assert.match(map,/측정 지표 이어서 하기/)
+ assert.match(map,/프로젝트 실습 · 0\/6 완료/)
+})
+
+test('사례 탐색 · 기본 세 사례의 개념, 바로 연습, 실전만 연습을 각각 시작하고 선택을 복원한다',async()=>{
+ for(const [k,field] of [['startup','initial'],['lesson','first'],['review','q0']]){
+  for(const mode of ['guided','direct','solo']){
+   const a=await lab()
+   assert.match(a.follow('cases/'+k),/사례 1개/)
+   if(mode==='guided')a.follow('learn/'+k)
+   const page=a.click('start:'+k+':'+mode)
+   assert.equal(location.hash,'#'+k)
+   if(mode==='solo')assert.match(page,/실전 · 스스로 결정하기/)
+   else assert.ok(page.includes('data-do="guide" aria-checked="'+(mode==='guided')+'"'))
+   const answer=mode==='solo'?'lab:choice:0':'pick:'+field+':0'
+   a.click(answer)
+   assert.equal(a.store.size,0)
+   a.save()
+   const b=await lab([...a.store])
+   const list=b.follow('cases/'+k)
+   assert.match(list,/이어서 하기/)
+   assert.ok(list.includes('href="#'+k+'"'))
+   assert.match(b.follow(k),new RegExp('data-do="'+answer+'"[^>]*aria-pressed="true"'))
+   if(mode==='solo'){
+    b.follow('cases')
+    assert.match(b.click('basics:'+k),/data-do="guide" aria-checked="true"/)
+   }
+  }
+ }
+})
+test('사례 탐색 · 7개 바로가기와 각 프로젝트의 6단계, 응용 진도 복원',async()=>{
+ const a=await lab()
+ for(const k of ['startup','lesson','review']){
+  const page=a.follow('cases/'+k)
+  assert.match(page,/사례 1개/)
+  for(const course of ['discovery/methods','goals','strategy','growth','priority','retro']){
+   const url=course+'/'+k
+   assert.ok(page.includes('href="#'+url+'"'))
+   assert.ok(a.follow(url).includes('class="current" href="#'+url+'"'))
+  }
+ }
+ assert.equal(a.store.size,0)
+ for(const [url,answer,save] of appliedActions){
+  const hub=url.split('/')[0],page=a.follow('cases/'+hub)
+  assert.match(page,/사례 1개/)
+  assert.ok(page.includes('href="#'+hub+'"'))
+  a.follow(url);a.click(answer);a.click(save)
+ }
+ const b=await lab([...a.store])
+ for(const [url,answer] of appliedActions){
+  const k=url.split('/')[0]
+  assert.match(b.follow('cases/'+k),/이어서|이어가기/)
+  if(k==='reports')assert.ok(b.follow(k).includes('href="#'+url+'"'))
+  assert.match(b.follow(url),new RegExp('data-do="'+answer+'"[^>]*aria-pressed="true"'))
+ }
+ assert.deepEqual([...b.store],[...a.store])
+})
+
+test('C03 · 필터를 초기화한 주소로 새 앱을 열면 7개가 보이고 원래 단일 링크는 유효하다',async t=>{
+ const calls=[]
+ globalThis.history={state:{saved:true},replaceState(state,title,path){calls.push([state,path]);location.hash=path}}
+ t.after(()=>{delete globalThis.history})
+ for(const k of ['startup','lesson','review','inspection','reports','experiment','meeting']){
+  const a=await lab()
+  assert.match(a.follow('cases/'+k),/사례 1개/)
+  assert.match(a.click('clearCases'),/사례 7개/)
+  const url=location.hash
+  assert.equal(url,'#cases')
+  assert.deepEqual(calls.at(-1),[{saved:true},'#cases'])
+  const b=await lab([...a.store])
+  assert.match(b.follow(url),/사례 7개/)
+  assert.match(b.follow('cases/'+k),/사례 1개/)
+  assert.equal(b.store.size,0)
+ }
+ assert.equal(calls.filter(([,path])=>path==='#cases').length,7)
+})
+
+test('사전 QA · 전체 개념의 짧은 설명과 상세, 관련 링크 116개에서 제목과 질문을 대조한다',async()=>{
+ const {lessons}=await import('../dist/understand.mjs')
+ const ids=Object.keys(lessons)
+ const a=await lab()
+ assert.equal(ids.length,57)
+ let related=0
+ for(const id of ids){
+  const item=lessons[id]
+  assert.ok(searchTerms(item.name).includes(id),item.name)
+  const index=a.follow('concepts')
+  assert.ok(index.includes('href="#concepts/'+id+'"'))
+  const popup=a.click('concept:'+id)
+  assert.ok(popup.includes(item.meaning)&&popup.includes(item.apply),id)
+  assert.ok(popup.includes('href="#concepts/'+id+'"'))
+  a.click('close')
+  const detail=a.follow('concepts/'+id)
+  assert.ok(detail.includes(item.ask)&&detail.includes(item.why)&&detail.includes(item.trap))
+  for(const [,next] of detail.matchAll(/href="#concepts\/([^"]+)"/g)){
+   const target=a.follow('concepts/'+next)
+   assert.ok(target.includes('<h1>'+lessons[next].ask+'</h1>'),id+' → '+next)
+   related++
+  }
+ }
+ assert.equal(related,116)
+ assert.equal(a.store.size,0)
+})
+test('사전 QA · 57개 복습에서 선택을 바꾼 뒤 내 업무에 해당 질문만 가져온다',async()=>{
+ const {guides}=await import('../dist/glossary.mjs')
+ const {groups,lessons}=await import('../dist/understand.mjs')
+ const {books}=await import('../dist/study.mjs')
+ const a=await lab()
+ a.follow('lesson');a.click('pick:first:2');a.save()
+ const before=[...a.store]
+ for(const [k,ids] of Object.entries(groups))for(const id of ids){
+  const question=guides[id][5],{right,advice}=books[k][question]
+  a.follow('concepts/'+id)
+  a.click('retryOne:'+question+':'+k)
+  const wrong=a.click('retryPick:'+question+':'+(right===0?1:0))
+  assert.match(wrong,advice?/이 점도 고려해 보세요/:/다시 생각해 봐요/,id)
+  const corrected=a.click('retryPick:'+question+':'+right)
+  assert.match(corrected,advice?/이 상황에 잘 맞아요/:/맞았어요/,id)
+  a.click('close')
+  const sheet=a.click('take:'+id)
+  assert.equal(location.hash,'#check')
+  assert.ok(sheet.includes(lessons[id].apply),id)
+  assert.deepEqual([...a.store],before)
+ }
+ assert.match(a.follow('lesson'),/data-do="pick:first:2" aria-pressed="true"/)
+})
+test('사전 QA · 바로 열린 설명과 이어지는 개념에서 원래 연습 답으로 돌아온다',async()=>{
+ for(const [k,choice,id] of [['lesson','pick:first:2','growth'],['startup','pick:initial:0','lean'],['review','pick:q0:1','load']]){
+  const a=await lab()
+  a.follow(k);a.click(choice);a.click('concept:'+id)
+  const detail=a.follow('concepts/'+id)
+  assert.ok(detail.includes('href="#'+k+'">연습으로 돌아가기'))
+  const next=detail.match(/href="#(concepts\/[^"]+)"/)[1]
+  assert.ok(a.follow(next).includes('href="#'+k+'">연습으로 돌아가기'))
+  assert.match(a.follow(k),new RegExp('data-do="'+choice+'" aria-pressed="true"'))
+  assert.equal(a.store.size,0)
+ }
+})
+
+test('D01 · 사전 목록과 상세에서 복원하거나 직접 고른 프로젝트의 동일한 실습으로 이동한다',async()=>{
+ const steps=[['discovery/methods','jtbd'],['goals','okr'],['strategy','swot'],['growth','aarrr'],['priority','rice'],['retro','aar']]
+ for(const [k,name] of [['startup','러닝 모임'],['lesson','쇼핑몰 쿠폰'],['review','고객 문의']]){
+  const a=await lab()
+  saveGoal(a,k)
+  for(const manual of [false,true]){
+   const b=await lab([...a.store])
+   b.follow('roadmap')
+   if(manual){
+    b.click('project:'+(k==='startup'?'lesson':'startup'))
+    b.click('project:'+k)
+   }
+   b.click('area:2')
+   const okr=b.follow('concepts/okr')
+   assert.ok(okr.includes('href="#goals/'+k+'"')&&okr.includes(name+' · 목표 설정 실습하기'))
+   assert.ok(okr.includes('로드맵으로 돌아가기'))
+   const index=b.follow('concepts')
+   for(const [path,id] of steps){
+    const href='href="#'+path+'/'+k+'"'
+    assert.ok(index.includes(href+'>'+name+' · '),href)
+    const detail=b.follow('concepts/'+id)
+    assert.ok(detail.includes(href)&&detail.includes(name+' · '),id)
+   }
+   for(const method of methodKeys){
+    const detail=b.follow('concepts/'+methods[method].term)
+    assert.ok(detail.includes('href="#'+methodRoute(k,method)+'"'))
+    assert.ok(detail.includes(name+' · '+methods[method].name+' 실습하기'))
+   }
+   assert.match(b.follow('goals/'+k),/무엇을 보면 알 수 있을까요/)
+   assert.ok(b.view().includes('직접 쓴 목표 '+k))
+   assert.deepEqual([...b.store],[...a.store])
+  }
+ }
+})
+test('D02 · 사전 목록과 재검색 후 원래 답으로 복귀하고 새 연습에서는 복귀 대상을 교체한다',async()=>{
+ const a=await lab()
+ a.follow('lesson');a.click('pick:first:2');a.click('concept:growth')
+ const back='href="#lesson">연습으로 돌아가기'
+ assert.ok(a.follow('concepts/growth').includes(back))
+ assert.ok(a.follow('concepts').includes(back))
+ assert.ok(a.search('기여이익').includes('href="#concepts/margin"'))
+ assert.ok(a.follow('concepts/margin').includes(back))
+ assert.match(a.follow('lesson'),/data-do="pick:first:2" aria-pressed="true"/)
+ a.follow('review')
+ assert.ok(a.follow('concepts').includes('href="#review">연습으로 돌아가기'))
+ assert.ok(a.follow('concepts/okr').includes('href="#goals/review"'))
+ a.follow('home')
+ assert.doesNotMatch(a.follow('concepts'),/연습으로 돌아가기/)
+ assert.doesNotMatch(a.follow('concepts/okr'),/연습으로 돌아가기/)
+})
+test('D03 · 용어를 몰라도 사례에서 본 말과 띄어쓰기 변형으로 필요한 개념을 찾는다',async()=>{
+ const a=await lab()
+ a.follow('concepts')
+ for(const [q,ids] of [['고객 문의',['load','frequency','repeat','capacity']],['검수 자동화',['accuracy','recheck']],['고객 불만',['baseRate','sampleSize','causal']],['첫 구매',['conversion','splitTest','decisionRule']]]){
+  assert.deepEqual(searchTerms(q),ids)
+  assert.deepEqual(searchTerms(q.replaceAll(' ','')),ids)
+  const results=a.search(q)
+  for(const id of ids)assert.ok(results.includes('href="#concepts/'+id+'"'),q)
+ }
+ assert.equal(searchTerms('고객 불만이 늘었어요')[0],'baseRate')
+ assert.equal(searchTerms('상품 검수와 자동화')[0],'accuracy')
+ assert.deepEqual(searchTerms('없는검색어입니다'),[])
+})
+test('D04 · AAR 회고를 AARRR보다 먼저 보여 주고 다른 약어 검색은 유지한다',async()=>{
+ const a=await lab()
+ a.follow('concepts')
+ for(const q of ['AAR','aar','A A R']){
+  assert.deepEqual(searchTerms(q),['aar','aarrr'])
+  const results=a.search(q)
+  assert.ok(results.indexOf('href="#concepts/aar"')>=0&&results.indexOf('href="#concepts/aar"')<results.indexOf('href="#concepts/aarrr"'))
+ }
+ for(const q of ['AARRR','ICE','RICE','OMTM','KPI','OKR','JTBD'])assert.equal(searchTerms(q)[0],q.toLowerCase())
+})
+
+const recordKey='working-lab:first-release:1'
+const storedRecords=a=>JSON.parse(a.store.get(recordKey)).records
+test('성장 기록 QA · 직접 쓴 계획과 회고를 다시 열고 다음 업무로 질문을 가져온다',async()=>{
+ const a=await lab()
+ assert.match(a.follow('records'),/첫 기록을 남겨 보세요/)
+ a.click('customWork')
+ for(const [field,text] of [['title','배송 안내를 바꿀까요?'],['reason','반복 문의'],['action','재문의 열 건 읽기'],['due','2099-12-01']])a.write('field',field,text)
+ a.click('saveWork')
+ const [r]=storedRecords(a)
+ assert.equal(r.due,'2099-12-01')
+ assert.ok(a.click('tab:later').includes('href="#records/'+r.id+'" class="panel entry"'))
+ a.follow('records/'+r.id)
+ a.write('field','result','안내 시각을 찾기 어려웠어요.')
+ a.write('field','learn','어떤 안내를 먼저 봤나요?')
+ a.click('changed:1');a.click('edit')
+ const b=await lab(a.store)
+ b.follow('records')
+ assert.ok(b.click('tab:done').includes('href="#records/'+r.id+'" class="panel entry"'))
+ const page=b.follow('records/'+r.id)
+ assert.match(page,/안내 시각을 찾기 어려웠어요/)
+ assert.match(page,/data-do="changed:1" aria-pressed="true"/)
+ b.click('delete');b.click('close')
+ assert.deepEqual(storedRecords(b),storedRecords(a))
+ assert.match(b.click('reuse:'+r.id),/어떤 안내를 먼저 봤나요/)
+ assert.deepEqual(storedRecords(b),storedRecords(a))
+})
+test('성장 기록 QA · 업무 기한과 회고 상태를 분류하고 선택한 한 건만 지운다',async()=>{
+ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
+ const data=[['future',{due:'2099-11-12'}],['now',{due:today}],['past',{due:'2001-03-04'}],['closed',{due:'2001-03-04',result:'결과 있음'}],['unset',{}],['sample',{source:'sample'}]]
+ const records=data.map(([id,fields])=>({id,type:'work',source:'free',date:today,title:'가상 업무 '+id,reason:'검토 필요',action:'자료 비교',...fields}))
+ const a=await lab([[recordKey,JSON.stringify({records})]])
+ a.follow('records')
+ for(const [tab,expected] of [['all','now past future closed unset sample'],['due','now past'],['later','future unset sample'],['mine','now past future closed unset'],['case',''],['done','closed']]){
+  const list=a.click('tab:'+tab)
+  assert.equal([...list.matchAll(/href="#records\/([^"]+)" class="panel entry"/g)].map(v=>v[1]).join(' '),expected,tab)
+ }
+ a.follow('records/past')
+ a.click('delete');a.click('deleteYes')
+ const b=await lab(a.store)
+ assert.deepEqual(storedRecords(b),records.filter(r=>r.id!=='past'))
+ assert.doesNotMatch(b.follow('records'),/href="#records\/past"/)
+})
+test('성장 기록 QA · 함께 저장한 기본 사례와 네 응용 사례, 목표 중 검수 진도만 지운다',async()=>{
+ const a=await lab()
+ a.follow('lesson');a.click('pick:first:2');a.save()
+ saveGoal(a,'review')
+ for(const [route,answer,save] of appliedActions){a.follow(route);a.click(answer);a.click(save)}
+ const b=await lab(a.store)
+ const page=b.follow('records')
+ const routes=['lesson','goals/review','meeting/draft','experiment/draft','reports/ops','inspection/draft']
+ for(const url of routes)assert.ok(page.includes('href="#'+url+'"'),url)
+ b.click('iq:delete:draft');b.click('close')
+ assert.deepEqual([...b.store],[...a.store])
+ b.click('iq:delete:draft');b.click('iq:remove:draft')
+ const c=await lab(b.store)
+ const remaining=c.follow('records')
+ for(const url of routes)assert.equal(remaining.includes('href="#'+url+'"'),url!=='inspection/draft',url)
+ assert.match(c.follow('lesson'),/data-do="pick:first:2" aria-pressed="true"/)
+ assert.match(c.follow('goals/review'),/직접 쓴 목표 review/)
+ for(const [route,answer] of appliedActions.slice(1))assert.ok(c.follow(route).includes('data-do="'+answer+'" aria-pressed="true"'),route)
+})
+
+const workFixture=(id,result='')=>({id,type:'work',source:'free',date:'2026-12-01',title:'배송 안내 '+id,reason:'같은 문의가 반복됨',action:'문의 열 건 읽기',result})
+const recordSeed=(...records)=>[[recordKey,JSON.stringify({records})]]
+test('G01 · 이전 탭의 진도 저장이 다른 탭에서 새로 저장하거나 지운 회고와 다른 사례를 되돌리지 않는다',async()=>{
+ const a=await lab(recordSeed(workFixture('old'),workFixture('deleted')))
+ a.follow('lesson');a.click('pick:first:2')
+ const latest=[workFixture('added'),workFixture('old','다른 탭에서 쓴 새 회고')]
+ a.store.set(recordKey,JSON.stringify({records:latest,review:{step:2,version:1},unknown:'보존'}))
+ a.save()
+ a.click('pick:first:1')
+ const data=JSON.parse(a.store.get(recordKey))
+ assert.deepEqual(data.records,latest)
+ assert.deepEqual(data.review,{step:2,version:1})
+ assert.equal(data.unknown,'보존')
+ assert.equal(data.draft.first,1)
+ const b=await lab(a.store)
+ assert.match(b.follow('records/old'),/다른 탭에서 쓴 새 회고/)
+ assert.doesNotMatch(b.follow('records'),/records\/deleted/)
+})
+test('G01 · 같은 회고의 동시 수정과 삭제는 충돌을 알리고 직접 선택할 때만 사본을 추가한다',async()=>{
+ for(const removed of [true,false]){
+  const a=await lab(recordSeed(workFixture('a')))
+  a.follow('records/a')
+  a.write('field','result','내 탭의 회고')
+  const changed=removed?[]:[workFixture('a','상대 탭의 회고')]
+  a.store.set(recordKey,JSON.stringify({records:changed}))
+  assert.match(a.click('edit'),removed?/다른 탭에서 이 기록을 삭제/:/다른 탭에서 이 기록을 수정/)
+  assert.deepEqual(storedRecords(a),changed)
+  assert.match(a.click('close'),/내 탭의 회고|실제로 해 본 일과 결과/)
+  a.follow('records')
+  assert.match(a.follow('records/a'),/내 탭의 회고/)
+  a.click('edit');a.click('saveCopy')
+  const [copy,...rest]=storedRecords(a)
+  assert.equal(copy.result,'내 탭의 회고')
+  assert.notEqual(copy.id,'a')
+  assert.deepEqual(rest,changed)
+ }
+})
+test('G01 · 오래된 상세에서 삭제할 때 최신 회고가 보호되고 저장 실패 시 답을 잃지 않는다',async()=>{
+ const a=await lab(recordSeed(workFixture('a')))
+ a.follow('records/a')
+ a.store.set(recordKey,JSON.stringify({records:[workFixture('a','새 내용')]}))
+ a.click('delete')
+ assert.match(a.click('deleteYes'),/다른 탭/)
+ assert.equal(storedRecords(a)[0].result,'새 내용')
+ a.click('discardEdit');a.click('discardYes')
+ assert.match(a.follow('records/a'),/새 내용/)
+ a.write('field','learn','보존할 질문')
+ const original=localStorage.setItem
+ localStorage.setItem=()=>{throw new Error('quota')}
+ try{a.click('edit')}finally{localStorage.setItem=original}
+ assert.equal(location.hash,'#records/a')
+ assert.equal(storedRecords(a)[0].learn,undefined)
+ a.click('edit');assert.equal(storedRecords(a)[0].learn,'보존할 질문')
+})
+test('G02 · 여러 회고의 미저장 선택과 글을 따로 유지하고 저장과 취소는 해당 항목에만 적용한다',async()=>{
+ const a=await lab(recordSeed(workFixture('a'),workFixture('b')))
+ a.follow('records/a');a.click('changed:1')
+ a.write('field','result','작성 중인 회고 A');a.write('field','learn','다음 질문')
+ assert.match(a.follow('records'),/배송 안내 a · 수정 이어가기/)
+ a.follow('records/b');a.write('field','result','작성 중인 회고 B')
+ a.follow('home')
+ const page=a.follow('records/a')
+ assert.match(page,/작성 중인 회고 A/)
+ assert.match(page,/data-do="changed:1" aria-pressed="true"/)
+ assert.doesNotMatch(page,/작성 중인 회고 B/)
+ assert.equal(storedRecords(a)[0].result,'')
+ a.click('edit')
+ assert.equal(storedRecords(a)[0].learn,'다음 질문')
+ assert.doesNotMatch(a.view(),/배송 안내 a · 수정 이어가기/)
+ assert.match(a.view(),/배송 안내 b · 수정 이어가기/)
+ assert.match(a.follow('records/b'),/작성 중인 회고 B/)
+ a.click('discardEdit');a.click('close')
+ assert.match(a.view(),/작성 중인 회고 B/)
+ a.click('discardEdit');a.click('discardYes')
+ assert.doesNotMatch(a.view(),/수정 이어가기/)
+ assert.doesNotMatch(a.follow('records/b'),/작성 중인 회고 B/)
+})
+test('G03 · 저장한 목표와 수정본을 한 줄에서 구분하고 삭제 범위와 취소를 확인한다',async()=>{
+ const a=await lab()
+ saveGoal(a,'lesson');saveGoal(a,'review')
+ a.click('goal:prev');a.write('goal','objective','수정 중인 목표')
+ const html=a.follow('records')
+ assert.equal(html.match(/href="#goals\/review"/g).length,1)
+ assert.match(html,/저장 후 수정 중/)
+ assert.match(html,/<summary>저장본 보기<\/summary>[\s\S]*직접 쓴 목표 review/)
+ assert.match(a.click('goal:reset:review'),/저장한 목표와 이 탭에서 수정 중인 목표를 모두/)
+ a.click('close')
+ assert.match(a.follow('goals/review'),/수정 중인 목표/)
+ assert.match(a.follow('records'),/직접 쓴 목표 review/)
+ a.click('goal:reset:review');a.click('goal:delete:review')
+ assert.equal(a.store.has(goalKey('review')),false)
+ assert.doesNotMatch(a.follow('goals/review'),/수정 중인 목표/)
+ assert.match(a.follow('goals/lesson'),/직접 쓴 목표 lesson/)
+})
+test('G04 · 각 방법의 메모와 네 응용 실습을 모두 표시하고 열어만 본 연습은 제외한다',async()=>{
+ const a=await lab()
+ for(const [route] of appliedActions)a.follow(route)
+ a.follow('lesson');a.follow('goals/review');a.follow('discovery/review')
+ assert.doesNotMatch(a.follow('records'),/이 탭에서 작성 중/)
+ for(const m of ['observe','data']){
+  a.follow('discovery/review/'+m);a.click('idea:scene:1')
+  if(m==='observe')a.click('idea:next')
+  a.write('idea','memo','내가 본 내용 '+m)
+ }
+ for(const [route,answer] of appliedActions){a.follow(route);a.click(answer)}
+ const html=a.follow('records')
+ for(const [url] of appliedActions)assert.ok(html.includes('href="#'+url+'"'),url)
+ for(const m of ['observe','data']){
+  assert.ok(html.includes('href="#discovery/review/'+m+'">고객 문의 · '+methods[m].name))
+  assert.ok(a.follow('discovery/review/'+m).includes('내가 본 내용 '+m))
+ }
+ assert.equal(a.store.size,0)
+ a.follow('inspection');a.click('iq:save')
+ const page=a.follow('records')
+ assert.doesNotMatch(page,/href="#inspection"/)
+ assert.match(page,/href="#inspection\/draft"/)
+})
+test('G05 · 저장 진도와 기본 사례 결과를 구분하고 필터에 맞는 빈 화면을 보여 준다',async()=>{
+ const a=await lab()
+ a.follow('lesson');a.click('pick:first:2');a.save()
+ assert.doesNotMatch(a.follow('records'),/첫 기록을 남겨 보세요/)
+ const b=await lab(recordSeed(workFixture('one')))
+ for(const [path,choice,save] of appliedActions){b.follow(path);b.click(choice);b.click(save)}
+ const page=b.follow('records')
+ assert.ok(page.indexOf('저장한 진도와 실습 자료')<page.indexOf('기본 사례 결과와 업무 기록'))
+ const filtered=b.click('tab:case')
+ assert.match(filtered,/‘기본 사례’에 해당하는 기록이 없어요/)
+ assert.doesNotMatch(filtered,/이 분류에 기록이 없어요/)
+ assert.match(b.click('tab:all'),/전체 · 1건/)
+})
+
+test('G01 · 같은 진도에 대한 다른 탭의 변경과 현재 탭의 추가 선택을 구분한다',async()=>{
+ const a=await lab()
+ a.follow('lesson');a.click('pick:first:2');a.save()
+ const b=await lab(a.store)
+ b.follow('lesson');b.click('pick:first:1')
+ const data=JSON.parse(b.store.get(recordKey))
+ assert.equal(data.draft.first,1)
+ data.draft.first=0
+ b.store.set(recordKey,JSON.stringify(data))
+ b.click('pick:first:2')
+ assert.equal(JSON.parse(b.store.get(recordKey)).draft.first,0)
+ assert.match(b.view(),/data-do="pick:first:2" aria-pressed="true"/)
+})
+test('G04 · 작성한 실제 업무와 가상 업무를 기록에 따로 안내하고 열어 보기만 한 예시는 제외한다',async()=>{
+ const a=await lab()
+ a.follow('check');a.click('virtual');a.click('sample:lesson')
+ assert.doesNotMatch(a.follow('records'),/이 탭에서 작성 중/)
+ a.follow('check');a.write('field','action','기간별 이익 비교')
+ a.click('workMenu');a.click('custom')
+ a.write('field','title','발송 안내 점검')
+ const pending=a.follow('records')
+ assert.match(pending,/가상 업무 · 다음 주에도 같은 쿠폰/)
+ assert.match(pending,/내 업무 · 발송 안내 점검/)
+ assert.match(a.click('resumeWork:0'),/기간별 이익 비교/)
+ a.follow('records')
+ assert.match(a.click('resumeWork:1'),/발송 안내 점검/)
+ assert.equal(a.store.size,0)
+})
+test('내 업무 점검 QA · 빈칸 검사와 직접 작성, 저장 없는 정리, 날짜 변경, 저장 후 복원을 구분한다',async()=>{
+ const a=await lab()
+ a.follow('check');a.click('custom');a.click('saveWork')
+ assert.match(a.err.textContent,/결정할 일과 그 이유/)
+ a.write('field','title','배송 안내 바꾸기')
+ a.write('field','reason','일정 문의가 반복돼요')
+ a.write('field','action','안내 위치 비교')
+ a.click('setDate:3')
+ const preview=a.click('workNote')
+ assert.match(preview,/안내 위치 비교/)
+ assert.doesNotMatch(preview,/날짜 미정/)
+ a.click('close');a.click('setDate:0')
+ assert.match(a.click('workNote'),/날짜 미정/)
+ a.click('close')
+ assert.equal(a.store.size,0)
+ a.click('saveWork')
+ const [r]=storedRecords(a)
+ assert.equal(r.source,'free');assert.equal(r.question,undefined);assert.equal(r.due,'')
+ const b=await lab(a.store)
+ assert.match(b.follow('records/'+r.id),/안내 위치 비교/)
+})
+test('내 업무 점검 QA · 가상 업무 3개에서 추천 행동을 거절하고 직접 쓴 행동으로 저장한다',async()=>{
+ for(const k of storyKeys){
+  const a=await lab()
+  a.follow('check');a.click('virtual')
+  assert.match(a.click('sample:'+k),/가상 업무/)
+  a.write('field','action','내가 쓴 행동 '+k)
+  assert.match(a.click('pick:topic:1'),new RegExp('내가 쓴 행동 '+k))
+  assert.match(a.click('suggest'),/작성한 행동을 바꿀까요/)
+  a.click('close');a.click('saveWork')
+  const [r]=storedRecords(a)
+  assert.equal(r.course,k);assert.equal(r.source,'sample')
+  assert.equal(r.action,'내가 쓴 행동 '+k)
+  assert.ok(r.question&&r.tip)
+  assert.doesNotMatch(a.click('tab:mine'),/class="panel entry"/)
+ }
+})
+test('내 업무 점검 QA · 실제 업무의 주제 변경과 날짜, 제목 수정 후 추천 갱신이 직접 작성한 행동을 바꾸지 않는다',async()=>{
+ const a=await lab()
+ a.follow('check');a.click('custom')
+ a.write('field','title','인력 배치')
+ a.write('field','reason','문의가 밀려요')
+ a.write('field','action','일별 건수 확인')
+ a.click('analyse')
+ assert.match(a.click('domain:review'),/AI 피드백 · 고객 상담/)
+ a.click('focus:2')
+ a.write('field','title','할인 행사를 다시 할까요?')
+ a.write('field','reason','주문이 늘었어요.')
+ a.click('setDate:1')
+ assert.match(a.click('analyse'),/AI 피드백 · 판매와 수익/)
+ a.click('saveWork')
+ const [r]=storedRecords(a)
+ assert.equal(r.action,'일별 건수 확인')
+ assert.ok(r.due&&r.question)
+})
+
+function fillInspection(a){
+ a.follow('check');a.click('custom')
+ a.write('field','title','상품 검수를 자동화할까요?')
+ a.write('field','reason','하나씩 확인하니 업무가 자꾸 밀려서요.')
+}
+test('W01 · 미리보기와 저장이 임의로 피드백을 만들거나 계획을 채우지 않는다',async()=>{
+ const a=await lab()
+ fillInspection(a)
+ assert.match(a.click('workNote'),/아직 정하지 않았어요/)
+ a.click('close')
+ assert.doesNotMatch(a.click('saveWork'),/id="coaching"/)
+ assert.match(a.err.textContent,/아직 저장되지/)
+ assert.equal(a.store.size,0)
+ const response=a.click('analyse')
+ assert.match(response,/data-field="action"[^>]*><\/textarea>/)
+ a.click('saveWork')
+ assert.equal(a.store.size,0)
+ assert.match(a.err.textContent,/추천 행동 넣기/)
+ a.click('suggest')
+ assert.match(a.click('workNote'),/같은 상품을 수동과 자동/)
+ a.click('close')
+ assert.equal(a.store.size,0)
+ a.click('saveWork')
+ const [entry]=storedRecords(a)
+ assert.equal(storedRecords(a).length,1)
+ assert.match(entry.action,/같은 상품을 수동과 자동/)
+ assert.equal(entry.basis,'정확도')
+})
+test('W02 · 직접 고른 반복 문의는 재요청과 재방문에도 유지되고 자동 추천은 선택해서 복원한다',async()=>{
+ const a=await lab()
+ a.follow('check');a.click('virtual');a.click('sample:review')
+ a.click('focus:2')
+ a.click('suggest')
+ const after=a.click('analyse')
+ assert.match(after,/직접 선택 · 반복 문의/)
+ assert.match(after,/data-do="focus:2" aria-pressed="true"/)
+ a.follow('roadmap')
+ assert.match(a.follow('check'),/직접 선택 · 반복 문의/)
+ a.click('workMenu');a.click('virtual');a.click('sample:review')
+ assert.match(a.click('analyse'),/직접 선택 · 반복 문의/)
+ const automatic=a.click('autoCoach')
+ assert.match(automatic,/확인할 항목 · 시간대별 업무량/)
+ assert.match(automatic,/data-field="action"[^>]*>같은 주문에 다시 들어온 문의/)
+ assert.match(a.click('suggest'),/작성한 행동을 바꿀까요/)
+ a.click('close')
+ a.click('focus:2');a.click('analyse');a.click('saveWork')
+ const [result]=storedRecords(a)
+ assert.equal(result.basis,'반복 문의')
+ assert.match(result.question,/한 번에 해결되지 않은 문의/)
+ assert.match(result.action,/같은 주문에 다시 들어온 문의/)
+})
+test('W02 · 같은 주제에서 문장을 다듬으면 선택 유지, 주제를 바꾸면 안내와 함께 질문 갱신',async()=>{
+ const a=await lab()
+ fillInspection(a);a.click('analyse');a.click('focus:2')
+ a.write('field','action','오후에 재검토 대상을 정한다')
+ a.write('field','reason','등록된 상품을 하나씩 확인하고 있어요.')
+ assert.match(a.click('analyse'),/직접 선택 · 재검토 기준/)
+ a.write('field','title','다음 주에도 쿠폰을 줄까요?')
+ a.write('field','reason','할인 기간에 주문 수가 늘었어요.')
+ const changed=a.click('analyse')
+ assert.match(changed,/주제가 달라져 판매와 수익/)
+ assert.match(changed,/오후에 재검토 대상을 정한다/)
+})
+test('W03 · 첫 사용자에게 실제 도착지를 알리고 가상 업무 선택지를 바로 보여 준다',async()=>{
+ const a=await lab()
+ const page=a.follow('check')
+ assert.doesNotMatch(page,/방금 배운 사례/)
+ assert.ok(page.indexOf('가상 업무로 연습하기')<page.indexOf('먼저 사례 하나 고르기'))
+ assert.match(a.click('virtual'),/상담 인원을 다음 주에 줄여도 될까요/)
+ a.click('recent')
+ assert.equal(location.hash,'#cases')
+ assert.equal(a.store.size,0)
+})
+test('W04 · 검수 기준을 고르고 개념과 실습을 거쳐 기존 고민, 피드백, 다음 행동을 보존한다',async()=>{
+ const a=await lab()
+ fillInspection(a)
+ const page=a.click('analyse')
+ assert.match(page,/AI 피드백 · 상품 검수와 자동화/)
+ assert.match(page,/data-do="concept:accuracy"/)
+ assert.match(page,/href="#inspection"/)
+ assert.match(a.click('concept:accuracy'),/97%/)
+ a.click('close');a.click('focus:2');a.click('suggest')
+ assert.match(a.click('concept:recheck'),/재검토 기준/)
+ a.click('close')
+ a.follow('inspection');a.click('iq:first:1')
+ assert.match(a.header(),/href="#check">← 내 업무 점검/)
+ a.follow('concepts/accuracy');a.follow('inspection')
+ assert.match(a.header(),/href="#check">← 내 업무 점검/)
+ const back=a.follow('check')
+ assert.match(back,/직접 선택 · 재검토 기준/)
+ assert.match(back,/상품 검수를 자동화할까요/)
+ assert.match(back,/data-field="action"[^>]*>오류를 놓쳤을 때/)
+ assert.equal(a.store.size,0)
+ a.click('saveWork')
+ const [r]=storedRecords(a)
+ assert.equal(r.basis,'재검토 기준')
+ assert.match(r.action,/피해가 큰 상품부터/)
+ assert.match(a.follow('inspection'),/data-do="iq:first:1" aria-pressed="true"/)
+ assert.doesNotMatch(a.header(),/← 내 업무 점검/)
+})
+test('W04 · 검수 표현을 알아보고 관련 없는 자동화와 구분하며 직접 다른 주제로 전환한다',async()=>{
+ const {coach}=await import('../dist/coach.mjs')
+ for(const q of ['상품 검수','검수 자동화','자동 검수','검수 처리 시간','오검수','신발 라벨을 검수할까요?']){
+  for(const focus of [0,1,2]){
+   const r=coach(q,'새 방식을 고민하고 있어요',undefined,undefined,focus)
+   assert.equal(r.key,'inspection',q)
+   assert.ok(r.choices[r.focus].every(Boolean)&&r.tip)
+  }
+ }
+ assert.notEqual(coach('메일을 자동화할까요?','회의가 길어요').key,'inspection')
+ const a=await lab()
+ fillInspection(a);a.click('analyse')
+ assert.match(a.click('domain:general'),/AI 피드백 · 일반 업무/)
+ assert.match(a.click('analyse'),/AI 피드백 · 일반 업무/)
+ assert.match(a.click('autoCoach'),/AI 피드백 · 상품 검수와 자동화/)
+})
+test('통합 · 첫 체험에서 쿠폰 실전, 내 업무, 재접속, 회고, 다음 결정으로 이어진다',async()=>{
+ const a=await lab()
+ const step=(...commands)=>commands.forEach(c=>c[0]==='#'?a.follow(c.slice(1)):a.click(c))
+ step('#home','#try','quick:pick:0','#try/visitors','quick:conversion:0','#try/mix','quick:mixCheck:0','#try/summary','quick:review:1','quick:continue')
+ for(const cmd of 'pick:unit:1 advance pick:test:1 advance advance pick:exp:2 advance pick:outcome:1 advance pick:final:0 pick:ground:0 advance pick:transfer:0 advance lab:choice:0 advance lab:reason:2 lab:probe:1 advance lab:revise:2 advance'.split(' '))step(cmd)
+ assert.equal(a.store.size,0)
+ step('logCase')
+ const [result]=storedRecords(a)
+ assert.equal(result.first,0);assert.equal(result.trialReview,1)
+ assert.equal(result.lab.revised[result.lab.world],2)
+ const b=await lab(a.store)
+ assert.match(b.follow('check'),/쇼핑몰 쿠폰에서 고른 답으로 연습하기/)
+ assert.match(b.click('recent'),/쇼핑몰 쿠폰 · 내 답으로 연습/)
+ assert.match(b.click('workNote'),/아직 정하지 않았어요/)
+ b.click('close');b.click('workMenu');b.click('custom')
+ b.write('field','title','같은 쿠폰을 줄까요?')
+ b.write('field','reason','매출이 늘었지만 할인이 부담됩니다.')
+ b.click('analyse');b.click('focus:0');b.click('suggest')
+ b.write('field','due','2025-01-01');b.click('saveWork')
+ const [actual,original]=storedRecords(b)
+ assert.deepEqual(original,result)
+ assert.equal(actual.source,'free')
+ assert.equal(actual.basis,'전체 기여이익')
+ const c=await lab(b.store)
+ assert.ok(c.follow('home').includes('href="#records/'+actual.id+'"'))
+ c.follow('records/'+actual.id);c.click('changed:1')
+ c.write('field','result','할인액을 줄여 시험하기로 했다')
+ c.write('field','learn','쿠폰을 쓰지 않은 고객과도 비교했나요?')
+ c.follow('concepts');c.follow('records/'+actual.id);c.click('edit')
+ const d=await lab(c.store)
+ d.follow('records/'+actual.id)
+ assert.match(d.click('reuse:'+actual.id),/쿠폰을 쓰지 않은 고객과도 비교했나요/)
+ d.write('field','title','다음 행사');d.write('field','reason','비교 대상 검토')
+ d.write('field','action','고객군 나누기');d.click('saveWork')
+ const [next,previous,exercise]=storedRecords(d)
+ assert.equal(next.origin,actual.id)
+ assert.equal(previous.change,1)
+ assert.equal(next.takeQuestion,previous.learn)
+ assert.deepEqual(exercise,result)
+})
+
+test('통합 · 여섯 메뉴에서 연결된 모든 초기 화면이 열리고 탐색 중에는 기록을 쓰지 않는다',async()=>{
+ const a=await lab()
+ const menu=['home','roadmap','cases','concepts','records','check']
+ const pages=new Set(menu),links=new Set()
+ for(const route of pages){
+  assert.ok(pages.size<500,'경로가 계속 생성됩니다.')
+  const html=a.follow(route)
+  assert.match(html,/<h1\b[^>]*>[\s\S]+?<\/h1>/,route)
+  assert.doesNotMatch(html,/\b(undefined|NaN|Infinity)\b/,route)
+  if(route!=='home')assert.doesNotMatch(html,/href="#try">1분 체험 시작하기/,route)
+  if(menu.includes(route))assert.match(a.header(),new RegExp('href="#'+route+'"[^>]*aria-current="page"'),route)
+  for(const [,next] of html.matchAll(/href="#([^"]+)"/g)){
+   pages.add(next)
+   links.add(route+'#'+next)
+  }
+ }
+ assert.ok(pages.size>=107)
+ assert.ok(links.size>=662)
+ assert.equal(a.store.size,0)
 })

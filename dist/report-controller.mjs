@@ -134,13 +134,14 @@ export function reportPractice({ui,render,notify,confirmBox,modal,popup}){
    }
   }
  }
- function resume(){
+ function pending(){
   return reports.map((r,i)=>{
    const v=sessions[i],s=v.live
    if((same(s,v.final)&&!v.editing)||!s.picks.some(x=>x>=0)&&!s.edits.some(t=>t.trim())&&!s.note.trim())return null
    return {url:'reports/'+r.id,name:r.title,stage:s.index===3?'팀에 제안하기':(s.index+1)+'문단 · '+r.sections[s.index].title,
     action:'보고서 검토 이어가기',saved:same(s,v.draft),touched:progress.time(storageKey+':'+r.id)}
-  }).filter(Boolean).sort((a,b)=>b.touched-a.touched)[0]
+  }).filter(Boolean).sort((a,b)=>b.touched-a.touched)
  }
- return {page,records,resume,click,input,status,hasNotes}
+ const resume=()=>pending()[0]
+ return {page,records,resume,pending,click,input,status,hasNotes}
 }

@@ -5,14 +5,15 @@ import assert from 'node:assert/strict'
 test('개념 학습과 바로 연습 모두 답을 유지하고, 예시만 볼 때는 진도를 만들지 않는다',async()=>{
  const events={},page={innerHTML:'',querySelector(){return null},classList:{toggle(){}},focus(){}}
  const dialog={querySelector(){return null},showModal(){this.open=true},close(){this.open=false}}
- const nodes={'main':page,'dialog':dialog,'#header':{},'#error':{scrollIntoView(){}}}
+ const nodes={'main':page,'dialog':dialog,'#header':{},'[name=action]':{focus(){}},'#error':{scrollIntoView(){}}}
  const listen=(type,fn)=>events[type]=fn
  globalThis.document={querySelector:s=>nodes[s]||null,addEventListener:listen}
  globalThis.window={addEventListener:listen,scrollTo(){},scrollY:0}
  globalThis.location=new URL('https://example.test/#home')
  let writes=0,store
  nodes['#toast']={classList:{add(){},remove(){}}}
- globalThis.localStorage={getItem(){return null},setItem(k,v){writes++;store=JSON.parse(v)}}
+ const storage=new Map()
+ globalThis.localStorage={getItem:k=>storage.get(k)??null,setItem(k,v){storage.set(k,v);writes++;store=JSON.parse(v)}}
  await import('../dist/app.js')
  function follow(hash){location.hash=hash;events.hashchange()}
  function act(key){
@@ -181,6 +182,7 @@ test('개념 학습과 바로 연습 모두 답을 유지하고, 예시만 볼 �
  assert.match(dialog.innerHTML,/420건/)
  act('close')
  follow('#check')
+ act('suggest')
  act('saveWork')
  assert.equal(store.records[0].type,'work')
  follow('#records/'+store.records[0].id)

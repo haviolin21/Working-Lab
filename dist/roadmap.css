@@ -232,3 +232,16 @@
 .plan-hint b,.plan-hint .plain{color:var(--blue)}
 .plan-hint p{margin:5px 0}
 .plan-hint .plain{min-height:44px;text-align:inherit}
+
+.road-resume{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 14px;padding:16px 20px;border:1px solid #abd5c5;border-radius:16px;background:#fff;color:var(--text);line-height:1.5;text-decoration:none;word-break:keep-all;overflow-wrap:anywhere}
+.road-resume:hover,.road-resume:focus-visible{background:#f4fcf9;border-color:var(--green)}
+.road-resume small,.road-resume strong{display:block}
+.road-resume small{color:#45695d;font-size:.875rem}
+.road-resume strong{font-size:1.08rem;margin-top:2px}
+.road-continue{display:inline-flex;align-items:center;gap:7px;color:var(--green);font-size:1rem;font-weight:750}
+.road-continue svg{flex-shrink:0}
+@media(max-width:660px){
+ .road-resume{align-items:start;flex-direction:column;gap:6px;padding:14px 16px;margin-top:14px}
+ .road-resume strong{font-size:1rem}
+}
+@media(max-width:380px){.map-counter{left:14px;gap:6px}.map-counter i{width:12px}}

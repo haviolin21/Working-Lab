@@ -5,6 +5,8 @@ import {reportFor} from './reports.mjs'
 import {lessons,groups,worked,matching} from './understand.mjs'
 import {curricula} from './study.mjs'
 import {figure} from './visuals.mjs'
+import {methodRoute,methods} from './sources.mjs'
+import {projectState} from './workshop.mjs'
 
 // Models use the same values as the worked examples, with no personal inputs.
 export const guides={
@@ -65,16 +67,44 @@ export const situations=[
  ['어떤 변화가 효과를 냈을까요?',/비교|효과|실험|영향|원인|차이|대조|테스트|인과|지표|abtest|에이비/,'exp target measure visitor'],
  ['문의가 줄어도 계속 바빠요',/문의를|문의가|상담|인원|업무량|바빠|바쁘|일이|밀리|밀려|지연|대기|사람을줄|고객센터|반복|재문의|인력|근무|cs/,'load frequency repeat capacity']
 ]
+// Common phrases from the cases, including searches that use no technical terms.
+const caseQueries=[
+ [/고객문의|고객상담|문의대응/,'load frequency repeat capacity'],
+ [/검수(?:와|를)?자동화|자동검수|상품검수/,'accuracy recheck'],
+ [/고객불만|불만건수|불만접수/,'baseRate sampleSize causal'],
+ [/첫구매|첫주문|회원가입/,'conversion splitTest decisionRule']
+]
+const normalizeTerm=text=>text.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
 export function searchTerms(query){
- const exact=matching(query)
- const q=query.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
- if(!q||Object.keys(guides).some(k=>q===k||q===lessons[k].name.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')))return exact
- const matches=situations.filter(([name,re])=>name===query||re.test(q))
- const primary=matches.find(([name])=>name===query)
+ const matches=matching(query)
+ const q=normalizeTerm(query)
+ if(!q)return matches
+ const exact=matches.find(k=>q===k.toLowerCase()||q===normalizeTerm(lessons[k].name))
+ if(exact)return [exact,...matches.filter(k=>k!==exact)]
+ const primary=situations.find(([name])=>name===query)
  if(primary)return primary[2].split(' ')
- return [...new Set([...exact,...matches.flatMap(x=>x[2].split(' '))])]
+ const related=caseQueries.find(([re])=>re.test(q))
+ if(related&&!matches.length)return related[1].split(' ')
+ const more=situations.filter(([,re])=>re.test(q))
+ return [...new Set([...matches,...more.flatMap(x=>x[2].split(' '))])]
 }
-export function entry(id,values,{link,act,icon},back){
+const practiceGroups=[
+ ['discovery','observe pattern interview jtbd pain hypothesis mvp'],
+ ['goals','kpi smart okr target measure'],
+ ['strategy','strategy swot horizon guardrail'],
+ ['growth','aarrr omtm northstar'],
+ ['retro','aar wbr kpt'],
+ ['priority','rice ice matrix']
+]
+export function practiceLink(selected,course,link,icon,id){
+ const step=selected.list.find(item=>item.id===course)
+ const method=Object.keys(methods).find(m=>methods[m].term===id)
+ const url=method?methodRoute(selected.k,method):step.url
+ const label=curricula[selected.k].name+' · '+(method?methods[method].name:step.name)
+ return id?link(url,icon(step.icon,18)+label+' 실습하기','btn white idea-primer'):link(url,label+' 실습','plain')
+}
+export function entry(id,values,{link,act,icon,project},back){
+ const course=practiceGroups.find(([,ids])=>ids.split(' ').includes(id))?.[0]
  const a=lessons[id],key=Object.keys(groups).find(k=>groups[k].includes(id))
  const [rule,one,two,explain,related,quiz,fig]=guides[id]
  return `<div class="narrow lexicon">
@@ -86,12 +116,7 @@ export function entry(id,values,{link,act,icon},back){
  <h2>예시로 풀어볼게요</h2>${worked(id)}
  ${fig?figure(fig,values):''}
  ${id==='jtbd'?'<a href="https://www.christenseninstitute.org/video/what-is-jobs-to-be-done-theory/" class="plain" rel="noopener noreferrer" target="_blank">더 알아보기 · Christensen Institute의 JTBD 소개 영상 (영어, 새 탭)</a>':''}
- ${['observe','pattern','interview','jtbd','pain','hypothesis','mvp'].includes(id)?link(({observe:'discovery/startup/observe',pattern:'discovery/startup/data',interview:'discovery/startup'})[id]||'discovery',icon('search',18)+'아이디어 발굴 실습하기','btn white idea-primer'):''}
- ${['kpi','smart','okr','target','measure'].includes(id)?link('goals',icon('flag',18)+'목표 설정 실습하기','btn white idea-primer'):''}
- ${['strategy','swot','horizon','guardrail'].includes(id)?link('strategy',icon('route',18)+'단기·중기·장기 계획 세우기','btn white idea-primer'):''}
- ${['aarrr','omtm','northstar'].includes(id)?link('growth',icon('chart',18)+'성장 전략 실습하기','btn white idea-primer'):''}
- ${['aar','wbr','kpt'].includes(id)?link('retro',icon('chart',18)+'성과와 회고 실습하기','btn white idea-primer'):''}
- ${['rice','ice','matrix'].includes(id)?link('priority',icon('notebook',18)+'우선순위 실습하기','btn white idea-primer'):''}
+ ${course?practiceLink(project?.()||projectState('startup'),course,link,icon,id):''}
  ${['hypothesis','exp','guardrail','sampleSize','causal'].includes(id)?link('experiment','회원가입 A/B 실험 설계하기','btn white idea-primer'):''}
  ${key==='meeting'?'<div class="study-link"><h2>가입 절차 개편 회의</h2>'+act('retryOne:'+quiz+':meeting','한 문제 풀어 보기','btn white')+link('meeting','회의 연습하기','btn')+'</div>':key==='experiment'?'<div class="study-link"><h2>회원가입 실험</h2>'+act('retryOne:'+quiz+':experiment','한 문제 풀어 보기','btn white')+link('experiment','실험 설계하기','btn white')+'</div>':key==='reports'?'<div class="study-link"><h2>'+reportFor(id).title+'</h2>'+act('retryOne:'+quiz+':reports','한 문제 풀어 보기','btn white')+link('reports/'+reportFor(id).id,'보고서로 연습하기','btn white')+'</div>':key==='inspection'?'<div class="study-link"><h2>상품 검수와 자동화</h2>'+act('retryOne:'+quiz+':inspection','한 문제 풀어 보기','btn white')+link('inspection','상품으로 연습하기','btn white')+'</div>':`<div class="study-link"><h2>${curricula[key].name}에서 확인해 보기</h2>
  ${act('retryOne:'+quiz+':'+key,'한 문제 풀어 보기','btn white')}${link('learn/'+key,'사례 전체 보기','plain')}</div>`}

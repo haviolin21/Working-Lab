@@ -243,15 +243,15 @@ export function catalogue(model,ui,filters={}){
  <div class="path-header"><h1>사례 탐색</h1>${link('roadmap',icon('route',18)+'학습 로드맵','section-link map-shortcut')}</div>
  <p class="lead">처음이라면 계산 없이 시작하는 러닝 모임을 추천해요. 익숙한 주제는 ‘다른 방식으로 시작’에서 실전만 골라 풀 수 있어요.</p>
  ${filterTools(items,filters,ui)}
- <div id="caseResults">${caseResults(findCases(items,filters),ui,filters.text||filters.need)}</div></div>`
+ <div id="caseResults">${caseResults(findCases(items,filters),ui,filters.text,filters.need)}</div></div>`
 }
-export function caseResults(items,ui,text){
+export function caseResults(items,ui,text,need){
  if(!items.length)return `<section class="panel empty no-cases"><h2>조건에 맞는 사례가 없어요</h2>
- ${relatedPlan(text,ui)||'<p>‘쿠폰’, ‘인력’, ‘가설’처럼 짧은 단어로 검색하거나 선택한 조건을 줄여 보세요.</p>'}
+ ${relatedPlan(text||need,ui)||'<p>‘쿠폰’, ‘인력’, ‘가설’처럼 짧은 단어로 검색하거나 선택한 조건을 줄여 보세요.</p>'}
  <div class="actions">${ui.act('allCases','전체 사례 보기')}${ui.link('roadmap','주제별 과정 보기','btn white')}</div></section>`
  const core=items.filter(it=>keys.includes(it.key))
  const advanced=items.filter(it=>!keys.includes(it.key))
- return `${core.length?matchingCourse(core,ui,text):''}<div class="catalog-list">${[...core,...advanced].map(it=>(it===core[0]?'<div class="wl-group"><b>기본 사례</b><span>개념부터 차근차근</span></div>':it===advanced[0]?'<div class="wl-group"><b>응용 사례</b><span>실제 업무처럼 판단하기</span></div>':'')+(it.key==='meeting'?meetingTile(ui,'catalog'):it.key==='experiment'?experimentTile(ui,'catalog'):it.key==='reports'?reportTile(ui,'catalog'):it.key==='inspection'?inspectionTile(ui,'catalog'):`<article class="catalog-item art-${it.key}">
+ return `${core.length?matchingCourse(core,ui,text,need):''}<div class="catalog-list">${[...core,...advanced].map(it=>(it===core[0]?'<div class="wl-group"><b>기본 사례</b><span>개념부터 차근차근</span></div>':it===advanced[0]?'<div class="wl-group"><b>응용 사례</b><span>실제 업무처럼 판단하기</span></div>':'')+(it.key==='meeting'?meetingTile(ui,'catalog'):it.key==='experiment'?experimentTile(ui,'catalog'):it.key==='reports'?reportTile(ui,'catalog'):it.key==='inspection'?inspectionTile(ui,'catalog'):`<article class="catalog-item art-${it.key}">
  <div class="catalog-art">${illustration(it.key)}</div>
  <div class="catalog-text">${meta(it,ui)}
  <h2>${it.line1} ${it.line2}</h2><p>${it.benefit}</p>

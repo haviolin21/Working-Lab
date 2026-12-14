@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {keys,curricula} from '../dist/study.mjs'
 import {groups,lessons} from '../dist/understand.mjs'
 import {areas,subjects,levels,findCases,filterChoices,filterTypes,selectedCase,roadmap,topicBody} from '../dist/roadmap.mjs'
-import {overview,catalogue,illustration} from '../dist/dashboard.mjs'
+import {overview,catalogue,illustration,catalogueItems,caseResults} from '../dist/dashboard.mjs'
 const ui={icon:()=>'',esc:v=>String(v).replaceAll('<','&lt;').replaceAll('"','&quot;'),
  link:(url,t,cls='btn')=>`<a class="${cls}" href="#${url}">${t}</a>`,
  act:(code,t,cls='btn',attrs='')=>`<button data-do="${code}" class="${cls}" ${attrs}>${t}</button>`}
@@ -34,18 +34,18 @@ test('16개 주제에서 57개 개념과 학습 가능한 사례, 앞으로의 �
  const future=areas.filter(a=>a.planned).map(a=>a.later).join(' ')
  assert.doesNotMatch(future,/AARRR|OMTM/)
  assert.ok(areas[11].retro)
- assert.match(topicBody(areas[11],m,ui),/href="#retro"/)
+ assert.match(topicBody(areas[11],m,ui),/href="#retro\/startup"/)
  assert.match(areas[11].now,/AAR.*WBR.*KPT/)
  for(const text of ['회고','KPT','WBR','AAR'])assert.equal(findCases(m.items,{text}).length,3)
  assert.ok(!areas[8].planned&&areas[8].priority)
- assert.match(topicBody(areas[8],m,ui),/href="#priority"/)
+ assert.match(topicBody(areas[8],m,ui),/href="#priority\/startup"/)
  assert.match(areas[8].now,/성장 메모.*RICE.*ICE.*효과·노력/)
  for(const text of ['우선순위','성장 메모','RICE','ICE','효과 노력 매트릭스'])assert.equal(findCases(m.items,{text}).length,3)
  assert.ok(!areas[4].planned&&areas[4].growth)
- assert.match(topicBody(areas[4],m,ui),/href="#growth"/)
+ assert.match(topicBody(areas[4],m,ui),/href="#growth\/startup"/)
  assert.match(areas[4].now,/AARRR.*OMTM.*북극성 지표/)
  assert.ok(!areas[3].planned&&areas[3].strategy)
- assert.match(topicBody(areas[3],m,ui),/href="#strategy"/)
+ assert.match(topicBody(areas[3],m,ui),/href="#strategy\/startup"/)
  assert.match(areas[3].now,/단기·중기·장기/)
 })
 test('진행중인 최근 사례 우선, 직접 선택, 실전 완료와 중복 기록 처리',()=>{
@@ -155,4 +155,70 @@ test('로드맵 선택과 필터 변경은 진도를 만들지 않는다. 개념
  follow('#roadmap')
  assert.match(main.innerHTML,/쇼핑몰 쿠폰 이어서 하기/)
  assert.equal(writes,0)
+})
+
+test('사례 탐색 · 일곱 사례의 산업·직무·난이도·고민 교집합과 카드 표시를 전부 대조한다',()=>{
+ const all=catalogueItems(m.items)
+ const values=key=>['',...filterChoices(all,key)]
+ let checks=0
+ for(const industry of values('industry'))for(const role of values('role'))
+ for(const level of values('level'))for(const need of values('need')){
+  const expected=all.filter(it=>(!industry||it.industry===industry)&&(!role||it.roles.includes(role))
+   &&(!level||it.level===level)&&(!need||it.needs.includes(need)))
+  const found=findCases(all,{industry,role,level,need})
+  assert.deepEqual(found.map(it=>it.key),expected.map(it=>it.key))
+  const html=caseResults(found,ui,need)
+  const cards=[...html.matchAll(/href="#(?:learn\/)?(startup|lesson|review|inspection|reports|experiment|meeting)"/g)].map(r=>r[1])
+  assert.deepEqual(cards,expected.map(it=>it.key))
+  assert.equal(html.includes('전체 사례 보기'),!expected.length)
+  checks++
+ }
+ assert.equal(checks,4*7*4*18)
+})
+test('사례 탐색 · 제목·개념 이름, 초보자 검색, 빈 결과와 예정 과정의 처리',()=>{
+ const all=catalogueItems(m.items)
+ for(const item of all){
+  for(const text of [item.name,...groups[item.key].map(id=>lessons[id].name)]){
+   assert.ok(findCases(all,{text}).some(it=>it.key===item.key),text)
+  }
+ }
+ for(const [q,k] of [['러닝','startup'],['쿠폰','lesson'],['상담','review'],['자동 검수','inspection'],['보고서','reports'],['회원가입','experiment'],['회의록','meeting']]){
+  assert.ok(findCases(all,{text:q}).some(it=>it.key===k))
+ }
+ assert.match(catalogue(m,ui,{text:'PMF'}),/지금 배울 수 있는 기초 보기/)
+ assert.match(catalogue(m,ui,{text:'검색결과없음'}),/전체 사례 보기/)
+ assert.match(catalogue(m,ui,{text:'    '}),/사례 7개/)
+})
+
+test('C01 · 첫 검색 결과를 우선하고 여러 낱말은 필터를 통과한 한 사례 안에서 모두 찾는다',()=>{
+ const all=catalogueItems(m.items)
+ const search=(text,other={})=>findCases(all,{text,...other}).map(it=>it.key)
+ for(const text of ['검수 자동화','상품 검수 자동화','자동화 검수','상품검수자동화','자동화 · 검수','운동화 재검토']){
+  assert.deepEqual(search(text),['inspection'],text)
+ }
+ for(const text of ['쿠폰 실험','쿠폰실험','실험 쿠폰','쇼핑몰 쿠폰 실험'])assert.deepEqual(search(text),['lesson'],text)
+ assert.deepEqual(search('고객 불만 보고서'),['reports'])
+ assert.deepEqual(search('가입 A/B 테스트'),['experiment'])
+ assert.deepEqual(search('자동화 검수',{industry:'커뮤니티'}),[])
+ assert.deepEqual(search('쿠폰 실험',{level:'입문'}),[])
+ assert.deepEqual(search('검수 러닝'),[])
+ assert.deepEqual(search('A/B'),['lesson','experiment'])
+ assert.deepEqual(search('   '),all.map(it=>it.key))
+})
+test('C02 · 선택한 고민을 유지하고 검색과 맞는 프로젝트만 바로가기로 표시한다',()=>{
+ const keys=[['startup','러닝 모임'],['lesson','쇼핑몰 쿠폰'],['review','고객 문의']]
+ const paths=['discovery/methods','goals','strategy','growth','priority','retro']
+ const needs=['아이디어 발굴','목표 설정','실행 계획','성장 전략','우선순위','성과와 회고']
+ const results=f=>catalogue(m,ui,f).split('id="caseResults">')[1].split('class="catalog-list"')[0]
+ for(const [k,text] of keys)for(const [i,need] of needs.entries()){
+  const section=results({text,need})
+  assert.equal((section.match(/class="ws-match-link"/g)||[]).length,1,text+' '+need)
+  assert.ok(section.includes('href="#'+paths[i]+'/'+k+'"'),text+' '+need)
+ }
+ const conflicting=results({text:'AARRR',need:'우선순위'})
+ assert.match(conflicting,/선택한 고민/)
+ assert.match(conflicting,/우선순위 실습 바로가기/)
+ assert.doesNotMatch(conflicting,/#growth\//)
+ assert.match(results({text:'OMTM'}),/성장 전략 실습 바로가기/)
+ assert.doesNotMatch(results({text:'검수',need:'목표 설정'}),/ws-match/)
 })

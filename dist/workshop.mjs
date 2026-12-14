@@ -39,6 +39,12 @@ function phase(i,k,pair={}){
  const complete=s.step===(i?3:4),locked=!!saved&&same(s,saved)
  return {level:complete?2:1,touched:pair.touched||0,step:s.step,locked,label:complete?(locked?'저장 완료':'작성 완료'):(locked?'진행 저장':'진행 중')}
 }
+export function pendingIdeas(k,ideas){
+ return methodKeys.filter(m=>{
+  const status=phase(0,k,ideas.snapshot(k,m))
+  return status.level&&!status.locked
+ }).map(m=>({url:methodRoute(k,m),name:methods[m].name}))
+}
 export function projectState(k,controllers=[],preferred){
  const list=courses.map(([id,name,question,product,icon],i)=>{
   let status,url=id+'/'+k
@@ -91,15 +97,17 @@ export function outline(state,i,ui){
  return `<p>다른 단계로 이동해도 이 탭에서는 입력한 내용이 유지돼요. 새로고침 전에 각 단계에서 저장해 주세요.</p>${steps(state,ui,courses[i][0])}
  <div class="actions">${ui.link('roadmap','학습 로드맵','plain')}${ui.link('records','성장 기록','plain')}${ui.act('close','계속 연습하기','btn white')}</div>`
 }
-export function matchingCourse(items,ui,query){
- const match=topicIndex(query)
+export function matchingCourse(items,ui,query,need){
+ const chosen=topicIndex(need),searched=topicIndex(query)
+ const match=chosen>=0?chosen:searched
  if(match<0)return ''
  const [,name,,,symbol]=courses[match]
  const links=items.map(({key,name})=>{
   const item=(ui.project?.(key)||projectState(key)).list[match]
   return ui.link(item.url,name+ui.icon('arrow',15),'ws-match-link')
  })
- return `<section class="ws-match"><h2>${ui.icon(symbol,18)} ${name} 실습 바로가기</h2>
+ const context=chosen>=0&&searched>=0&&searched!==chosen?'<p>선택한 고민에 맞는 실습을 먼저 보여 드려요.</p>':''
+ return `<section class="ws-match"><h2>${ui.icon(symbol,18)} ${name} 실습 바로가기</h2>${context}
  <div>${links.join('')}</div></section>`
 }
 export function moreForCase(k,ui){

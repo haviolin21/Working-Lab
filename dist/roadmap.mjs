@@ -9,7 +9,8 @@ import {reportCase} from './reports.mjs'
 import {reportIds} from './report-concepts.mjs'
 import {inspectionTile} from './inspection-view.mjs'
 import {inspectionCase} from './inspection.mjs'
-import {workshop} from './workshop.mjs'
+import {workshop,projectState} from './workshop.mjs'
+import {methodHome} from './sources.mjs'
 import {lessons,groups} from './understand.mjs'
 
 // The three existing exercises are the measurable units. A subject is a way
@@ -25,7 +26,7 @@ export const profiles={
   level:'기초',industry:'이커머스',roles:['마케팅','데이터 분석','사업 개발'],needs:['수익성 판단','성과 비교','실험 설계','아이디어 발굴','목표 설정','실행 계획','성장 전략','우선순위','성과와 회고'],
   headline:'더 팔았을 때 얼마나 남는지 계산하기',
   goal:'할인 비용과 주문 수를 바꾸며 한 건당 남는 돈을 계산해요. 어떤 손님에게 쿠폰을 줄지 비교 실험으로 판단해요.',
-  keywords:'쿠폰 프로모션 할인 커머스 쇼핑몰 마진 수익성 매출 기여이익 전환율 구매 매출은 늘었는데 이익 손해 원가 A/B 테스트'
+  keywords:'쿠폰 실험 프로모션 할인 커머스 쇼핑몰 마진 수익성 매출 기여이익 전환율 구매 매출은 늘었는데 이익 손해 원가 A/B 테스트'
  },
  review:{
   level:'응용',industry:'고객 서비스',roles:['운영·CX','데이터 분석','서비스 기획'],needs:['업무량 조절','성과 비교','원인 파악','아이디어 발굴','목표 설정','실행 계획','성장 전략','우선순위','성과와 회고'],
@@ -86,22 +87,23 @@ const pad=n=>String(n).padStart(2,'0')
 const targetOf=it=>it.active?'이어서 하기':it.done?'결과 보기':'시작하기'
 const courseState=it=>it.active?'진행 중':it.done?(it.result.short?'실전 완료':'완료'):''
 export const selectedCase=(model,selected)=>model.items.find(it=>it.key===selected)||model.current||model.next||model.items.find(it=>it.key===model.focus)||model.items[0]
-export function topicBody(area,model,{link,esc,icon,inspectionStatus,reportStatus,experimentStatus,meetingStatus}){
+export function topicBody(area,model,{link,esc,icon,inspectionStatus,reportStatus,experimentStatus,meetingStatus,project}){
+ const selected=project?.()||projectState('startup')
+ const projectName=model.items.find(i=>i.key===selected.k).name
+ const step=selected.list.find(v=>area[v.id]===true)
+ const workshopLink=step?link(esc(step.url),esc(projectName)+' · '+step.name+(step.level===1?' 이어서 하기':step.level===2?' 결과 보기':' 실습'),'btn'):''
  const extra={meeting:[meetingCase,meetingStatus],reports:[reportCase,reportStatus],inspection:[inspectionCase,inspectionStatus],experiment:[experimentCase,experimentStatus]}[area.key]
  const it=extra?{...extra[0],destination:area.key}:model.items.find(x=>x.key===area.key)
  const label=extra?.[1]?.()||(it?targetOf(it):'')
+ const action=area.experiment&&!it.active&&!it.done?'러닝 모임으로 수요 확인하기':it?it.name+' '+label:''
  return `<div class="area-info"><h3>${area.question}</h3>
  <div class="current-study"><b>${area.planned?'먼저 익혀 둘 기초':'지금 해 볼 수 있어요'}</b>
  <p>${area.now}</p>
- ${area.discovery||area.experiment?link('discovery',(area.discovery?'아이디어 발굴 실습':'발견한 문제를 실험으로 옮기기'),area.discovery?'btn':'plain'):''}
- ${area.goals?link('goals','목표 설정 실습','btn'):''}
- ${area.retro?link('retro','성과와 회고 실습','btn'):''}
- ${area.priority?link('priority','우선순위 실습','btn'):''}
- ${area.growth?link('growth','성장 전략 실습','btn'):''}
- ${area.strategy?link('strategy','실행 계획 세우기','btn'):''}
+ ${workshopLink}
+ ${area.experiment?link(methodHome(selected.k),esc(projectName)+' · 문제를 찾는 세 가지 방법 보기','plain'):''}
  ${it?`<div class="related-lessons">${area.ids.map(id=>link('concepts/'+id,lessons[id].name+icon('arrow',15),'term-shortcut')).join('')}</div>`:''}</div>
  <div class="next-study"><small>${area.planned?'정규 과정 준비 중':'심화 과정 준비 중'}</small><p>${area.later}</p></div>
- <div class="actions">${it?link(esc(it.destination),it.name+' '+label,area.discovery||area.goals||area.strategy||area.growth||area.priority||area.retro?'plain':'btn'):link('records','성장 기록 보기','plain')+link('check','내 업무 점검하기')}</div></div>`
+ <div class="actions">${it?link(esc(it.destination),action,step?'plain':'btn'):link('records','성장 기록 보기','plain')+link('check','내 업무 점검하기')}</div></div>`
 }
 
 // The SVG is a schematic line. The landmarks are focusable HTML buttons.
@@ -123,7 +125,7 @@ export function mapPanel(model,selected,ui,illustration){
  'map-stop art-'+it.key,`aria-pressed="${it===chosen}" aria-label="${i+1}단계 ${it.name} ${courseState(it)}" aria-controls="mapFocus"`)).join('')}
  </div>
  <div class="map-lede">
- <div class="map-counter"><strong>사례 ${complete} / ${model.items.length} 완료</strong>
+ <div class="map-counter"><strong>기본 사례 ${complete} / ${model.items.length} 완료</strong>
  <span aria-hidden="true">${model.items.map(it=>`<i class="${it.done?'passed':''}"></i>`).join('')}</span></div>
  <div id="mapFocus" aria-live="polite" aria-atomic="true">
  <div class="path-label">${pad(n+1)} · ${chosen.name} <i></i> ${chosen.level} <i></i> ${current?`${current.labels[current.phase]} ${current.index+1}/${current.total}`:chosen.done?courseState(chosen):`약 ${chosen.minutes}분`}</div>
@@ -132,12 +134,25 @@ export function mapPanel(model,selected,ui,illustration){
  ${all?link('check','내 업무에 적용하기','plain'):link('cases/'+chosen.key,chosen.active||chosen.done?'연습 방식 보기':'다른 방식으로 연습','plain')}</div>
  </div></div></div>`
 }
+function resumePractice(model,{advanced,resumeProject:project,link,icon,esc}){
+ const step=project?.next
+ const hasStep=step?.level===1
+ const fromCase=advanced&&(!hasStep||advanced.touched>step.touched)
+ if(!fromCase&&!hasStep)return ''
+ const title=fromCase?advanced.name:model.items.find(it=>it.key===project.k).name+' · '+step.name
+ const detail=fromCase?advanced.stage:step.chapter
+ const saved=fromCase?advanced.saved:step.locked
+ const content=`<span><small>${fromCase?'응용 사례':'프로젝트'} · ${saved?'진행 저장':'이 탭에서 작성 중'}</small>
+ <strong>${esc(title)}</strong></span><span class="road-continue">${esc(detail)} 이어서 하기 ${icon('play',16)}</span>`
+ return link(esc(fromCase?advanced.url:step.url),content,'road-resume')
+}
 export function roadmap(model,selected,ui,illustration){
  const {icon,act,link}=ui
  const time=model.items.reduce((t,it)=>t+it.minutes,0)
  return `<div class="shell route-page">
  <div class="path-header"><h1>학습 로드맵</h1>${link('cases','사례 탐색'+icon('arrow',17),'section-link')}</div>
  <p class="lead">기본 사례 3개로 판단을 연습하고 프로젝트 실습에서 아이디어부터 회고까지 이어가세요. 실험 설계, 실무 회의, 보고서 검토, 상품 검수는 따로 시작할 수 있는 응용 사례예요.</p>
+ ${resumePractice(model,ui)}
  <div id="courseMap">${mapPanel(model,selected,ui,illustration)}</div>
  <div class="path-foot"><span>${icon('clock',16)}기본 사례 전체 약 ${time}분 · 실전만 마친 사례도 완료로 표시해요.</span>${act('privacy','진도 저장 안내','plain')}</div>
  <div class="mt-pair">${experimentTile(ui,'road')}${meetingTile(ui,'road')}</div>
@@ -172,15 +187,24 @@ export function relatedPlan(text,ui){
  ${ui.act('area:'+index,'지금 배울 수 있는 기초 보기 '+ui.icon('arrow',16),'plain','aria-haspopup="dialog"')}</aside>`
 }
 export function findCases(items,filters={}){
- const q=normalize(filters.text||'')
- return items.filter(it=>{
-  if(!filterTypes.every(([key])=>!filters[key]||fieldsFor(it,key).includes(filters[key])))return false
-  if(!q)return true
+ const text=filters.text||'',q=normalize(text)
+ const eligible=items.filter(it=>filterTypes.every(([key])=>!filters[key]||fieldsFor(it,key).includes(filters[key])))
+ if(!q)return eligible
+ // Preserve the original phrase search, including compact abbreviations such as A/B.
+ // If no phrase matches, require every term within one eligible case.
+ const terms=text.split(/[\s,·+]+/u).map(normalize).filter(Boolean)
+ const fallback=[]
+ const direct=eligible.filter(it=>{
   const common=['inspection','reports','experiment','meeting'].includes(it.key)?[]:['AAR','KPT','WBR','주간 점검','회고 노트','주간 실적','우선순위 정하기','우선순위 결정서','RICE','ICE','효과 노력 매트릭스','영향도','impact effort matrix','작업일','성장 메모','AARRR','OMTM','북극성 지표','노스스타','집중 지표','해적 지표','유입','활성화','리텐션','성장 진단','고객 유지','성장 전략','전략과 계획','단기 계획','중기 계획','장기 계획','단기 중기 장기 계획','실행 로드맵','실행 계획서','SWOT','가드레일','목표 설정','OKR','KPI','SMART','목표 카드','주변 관찰','관찰법','현장 관찰','데이터 분석','기록 분석','아이디어 발굴','고객의 불편','JTBD','고객 인터뷰','페인 포인트']
   const words=[...common,it.name,it.domain,it.line1+it.line2,it.goal,it.benefit,it.keywords,it.industry,it.level,...it.topics,...it.roles,...it.needs,
    ...groups[it.key].map(id=>lessons[id].name),...areas.filter(a=>a.key===it.key&&!a.planned).map(a=>a.title)]
-  return words.some(word=>normalize(word).includes(q))
+  const fields=words.map(normalize)
+  const matches=term=>fields.some(word=>word.includes(term))
+  if(matches(q))return true
+  if(terms.length>1&&terms.every(matches))fallback.push(it)
+  return false
  })
+ return direct.length?direct:fallback
 }
 export function levelGuide(){
  return `<div class="level-guide">${levels.map(([level,note])=>`<div><b>${level}</b><p>${note}</p></div>`).join('')}

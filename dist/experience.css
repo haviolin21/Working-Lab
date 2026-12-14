@@ -392,3 +392,55 @@ html:has(.advance-dock,.idea-bar){--dock-space:calc(76px + var(--safe-bottom))}
  .quick-page .q-choices .q-choice{padding-block:8px;min-height:46px}
  .quick-page .q-choices{gap:7px}
 }
+
+/* Keep recorded results apart from the work that only lives in this tab. */
+.list .record-heading{font-size:1.22rem;line-height:1.45;margin:34px 0 12px;letter-spacing:-.025em}
+.list .record-heading + section,.list .record-results .filters{margin-top:12px}
+.list .record-results{margin-top:28px;border-top:1px solid var(--line)}
+.list .record-results .record-heading{margin-top:22px}
+.list .record-results .hint{margin:10px 0}
+.list .record-hint{padding:16px 18px;background:white;border:1px solid var(--line);border-radius:14px}
+.list .pending-records>p{margin:6px 0 12px;color:var(--muted)}
+.list .pending-records .work-draft{width:100%;justify-content:flex-start;text-align:left;min-height:44px;color:var(--deep);white-space:normal}
+.list .pending-records>a,.list .pending-records .work-draft,.list .record-goal{border-top:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
+.list .record-goal,.edit-status:not([hidden]){display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap}
+.list .record-goal .status{font-size:.88rem;color:var(--deep)}
+.list .record-goal .plain,.edit-status button{min-height:44px}
+.list .record-goal>a{flex:1 1 180px;min-width:0;text-align:left}
+.list .record-goal button{margin-left:auto;color:var(--muted)}
+.list .record-goal details{flex-basis:100%;padding:0 14px;background:#f5f8f7;border-radius:10px}
+.list .record-goal summary{padding:12px 0;color:var(--deep);font-weight:650;cursor:pointer}
+.list .record-goal details p{margin:0 0 12px;white-space:pre-line}
+.edit-status:not([hidden]){margin:16px 0;border-radius:12px;background:#edf6f1;color:var(--deep);padding:12px 16px;line-height:1.6}
+.edit-status span{flex:1 1 232px}
+@media(max-width:560px){
+ .list .pending-records{padding:16px}
+ .list .record-goal .status{margin-right:45%}
+ .list .record-goal>a{flex-basis:138px}
+ .list .reminder{flex-wrap:wrap;gap:6px;padding:12px 16px}
+ .list .reminder .plain{min-height:44px}
+ .list .record-results .filters{gap:6px}
+}
+
+/* A recommendation and a learner's chosen action stay visually separate. */
+.work-coach .focus-summary,.work-coach .coach-links{display:flex;gap:4px 14px;align-items:center;flex-wrap:wrap}
+.work-coach .focus-summary{margin:12px 0 10px}
+.work-coach .focus-summary b{font-size:.96rem;line-height:1.55}
+.work-coach .plain,.work-coach .pill{min-height:44px;white-space:normal;text-align:left}
+.work-coach .coach-links .plain{padding-block:6px;margin:0;color:var(--blue)}
+.work-coach .coach-question{padding:16px 18px;border-radius:12px;background:white;line-height:1.65;color:var(--text);align-items:center}
+.work-coach .coach-question .pill{margin:0;color:var(--deep);border-color:var(--deep);font-weight:650}
+.work-coach .pill[aria-pressed="true"]{color:white;background:var(--deep)}
+#actionEntry textarea[aria-invalid="true"]{border-color:var(--red)}
+#actionEntry .hint{margin:7px 0 0}
+#actionEntry .error:not(:empty)+.hint{display:none}
+.work-select{margin:0 0 4px;padding:0 4px;scroll-margin:22px}
+.work-select h3{margin-top:8px}
+@media(max-width:600px){
+ .work-coach .coach-question{flex-direction:column;align-items:stretch;padding:14px;gap:10px}
+ .work-coach .coach-question .pill{text-align:center}
+ .work-coach .focus-summary .plain{padding:4px 0}
+ .work-coach .pills{gap:3px 6px}
+ .work-coach .pill{padding:8px 12px}
+ .work-coach .coach-links{gap:0}
+}
