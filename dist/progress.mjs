@@ -3,11 +3,18 @@
 const clocks=new WeakMap()
 export function progressFor(ui){
  if(clocks.has(ui))return clocks.get(ui)
- const times=new Map()
+ const times=new Map(),known=new Map()
+ function unchanged(key){
+  const raw=localStorage.getItem(key)??null
+  if(known.has(key)&&known.get(key)!==raw)throw Error('Progress changed')
+  if(raw!==null)JSON.parse(raw)
+ }
  let last=0
  function tick(){return last=Math.max(last+1,Date.now())}
  function read(key){
-  const value=JSON.parse(localStorage.getItem(key))
+  const raw=localStorage.getItem(key)??null
+  known.set(key,raw)
+  const value=JSON.parse(raw)
   if(value&&typeof value==='object'){
    const at=value.savedAt
    if(Number.isSafeInteger(at)&&at>0&&at<=Date.now()+60000){
@@ -20,11 +27,16 @@ export function progressFor(ui){
  }
  function write(key,value){
   const savedAt=tick()
-  localStorage.setItem(key,JSON.stringify({...value,savedAt}))
+  unchanged(key)
+  const raw=JSON.stringify({...value,savedAt})
+  localStorage.setItem(key,raw)
+  known.set(key,raw)
   times.set(key,savedAt)
  }
  function remove(key){
+  unchanged(key)
   localStorage.removeItem(key)
+  known.set(key,null)
   times.delete(key)
  }
  const clock={read,write,remove,tick,time:key=>times.get(key)||0,touch:key=>times.set(key,tick())}

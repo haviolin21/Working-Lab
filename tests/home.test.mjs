@@ -64,7 +64,9 @@ test('기한이 된 미회고 기록이 최우선이며, 회고 완료시 진행
  const row={...real,id:'later',due:'2026-12-15'}
  const {hero,page}=see({lesson:draft()},[row,real])
  assert.match(hero,/href="#records\/memo"/)
- assert.match(hero,/첫 생각 &lt;확인&gt;/)
+ assert.match(hero,/내 업무 기록/)
+ assert.doesNotMatch(page,/첫 생각 &lt;확인&gt;/)
+ assert.match(see({},[{...real,source:'sample'}]).hero,/첫 생각 &lt;확인&gt;/)
  assert.doesNotMatch(page,/<확인>/)
  assert.match(page,/쇼핑몰 운영/)
  assert.match(see({lesson:draft()},[row,{...real,result:'작성'}]).hero,/쇼핑몰 쿠폰 이어서 하기/)

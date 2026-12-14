@@ -3,10 +3,6 @@ import {goals,baseline,goalDraft,restoreGoal,goalKey,goalPage} from './goals.mjs
 import {storyKeys,stories} from './discovery.mjs'
 import {methods} from './sources.mjs'
 
-function read(key){
- try{return JSON.parse(localStorage.getItem(key))}
- catch{return null}
-}
 const fieldKey='working-lab:my-observation:1'
 const empty=()=>({place:'',seen:'',guess:'',other:'',try:''})
 function restoreNote(raw){
@@ -42,7 +38,10 @@ export function planning({ui,ideas,render,modal,notify,confirmBox}){
   const v=restoreGoal(key,raw)
   if(v.step===3||raw?.inProgress===true)saved[key]=v
  }
- let fieldSaved=restoreNote(read(fieldKey)),field=structuredClone(fieldSaved)
+ function readField(){
+  try{return restoreNote(progress.read(fieldKey))}catch{return empty()}
+ }
+ let fieldSaved=readField(),field=structuredClone(fieldSaved)
  const fieldPageView=()=>fieldPage(field,!!fieldSaved.seen&&JSON.stringify(field)===JSON.stringify(fieldSaved),ui)
  function page(route){
   const [,story,method]=route.split('/')
@@ -78,8 +77,7 @@ export function planning({ui,ideas,render,modal,notify,confirmBox}){
  }
  function persist(key,v){
   try{
-   if(v&&key===fieldKey)localStorage.setItem(key,JSON.stringify(v))
-   else if(v)progress.write(key,v)
+   if(v)progress.write(key,v)
    else progress.remove(key)
    return true
   }catch{notify('기록을 변경하지 못했어요. 브라우저 저장 설정을 확인해 주세요.');return false}
@@ -167,12 +165,12 @@ export function planning({ui,ideas,render,modal,notify,confirmBox}){
   const items=storyKeys.filter(key=>saved[key]&&!modifiedGoal(key))
   if(!fieldSaved.seen&&!items.length)return ''
   return `<section class="idea-records"><h2>내 관찰과 목표</h2>
-  ${fieldSaved.seen?`<div>${link('fieldnote',icon('pen',17)+'내 관찰 노트 · '+esc(fieldSaved.seen.slice(0,34)),'plain')}${act('fieldnote:reset','삭제','plain','aria-label="내 관찰 노트 삭제"')}</div>`:''}
+  ${fieldSaved.seen?`<div>${link('fieldnote',icon('pen',17)+'내 관찰 노트'+(ui.discreet?'':' · '+esc(fieldSaved.seen.slice(0,34))),'plain')}${act('fieldnote:reset','삭제','plain','aria-label="내 관찰 노트 삭제"')}</div>`:''}
   ${items.map(goalRow).join('')}</section>`
  }
  function forStrategy(key){
   const v=drafts[key]?.step===3?drafts[key]:saved[key]
   return v?.step===3?structuredClone(v):null
  }
- return {snapshot:key=>({touched:progress.time(goalKey(key)),draft:drafts[key],saved:saved[key]}),page,fieldPageView,fieldClick,input,click,records,hasNotes,forStrategy,modifiedGoal,goalRow,fieldPending}
+ return {forgetObservation:()=>{fieldSaved=readField();field=structuredClone(fieldSaved)},observation:()=>field,snapshot:key=>({touched:progress.time(goalKey(key)),draft:drafts[key],saved:saved[key]}),page,fieldPageView,fieldClick,input,click,records,hasNotes,forStrategy,modifiedGoal,goalRow,fieldPending}
 }

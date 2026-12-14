@@ -2,6 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Working Lab · 사례로 배우는 실무 의사결정</title>
 <meta name="description" content="가상의 업무 상황에서 직접 결정하고 해설로 판단 근거를 확인해 보세요. 러닝 모임, 쇼핑몰 쿠폰, 고객 문의, 상품 검수, 보고서 검토, A/B 실험 설계, 실무 회의를 통해 아이디어 검증부터 성과 분석과 회고까지 연습할 수 있어요.">
@@ -29,12 +31,13 @@
 <link rel="stylesheet" href="experiment.css">
 <link rel="stylesheet" href="meeting.css">
 <link rel="stylesheet" href="beginner.css">
+<link rel="stylesheet" href="privacy.css">
 </head>
 <body>
 <a class="skip" href="#content">본문으로 이동</a>
 <header id="header"></header>
 <main id="content" tabindex="-1"></main>
-<footer><span>Working Lab</span><span>v3.0</span><button data-do="privacy">기록 저장 안내</button></footer>
+<footer><span>Working Lab</span><span>v3.5</span><button data-do="privacy">기록 저장 안내</button><a href="#data">내 데이터 관리</a></footer>
 <dialog aria-labelledby="modalTitle" id="modal"></dialog>
 <div id="toast" role="status"></div>
 <noscript>학습을 시작하려면 브라우저의 자바스크립트를 켜 주세요.</noscript>

@@ -1,0 +1,36 @@
+/* Controls share the app's existing typography and spacing. */
+.privacy-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:20px 0 28px}
+.privacy-tools .plain,.privacy-tools .pill,.privacy-tools button{min-height:44px;justify-content:center}
+.privacy-tools .pill{font-weight:650;gap:8px}
+.privacy-tools .pill[aria-pressed=true]{background:#edf8f3;border-color:#bcded1;color:#006249}
+.privacy-tools .pill svg{flex:none}
+.privacy-reminder{font-size:.94rem;line-height:1.65;border-left:3px solid #2b886e;padding:8px 14px;color:#425b53;margin-block:16px;background:#f4f9f7}
+.private-placeholder{font-weight:550;color:#516760}
+.privacy-alert{background:#fff6e9;color:#764307;padding:13px 16px;border-radius:12px;margin:16px 0;line-height:1.6;font-size:.96rem}
+.privacy-alert[hidden]{display:none}
+.private-placeholder,.privacy-alert,.privacy-reminder{word-break:keep-all;overflow-wrap:anywhere}
+.data-page{max-width:720px;padding-block:clamp(20px,4vw,44px) 48px;word-break:keep-all;overflow-wrap:anywhere}
+.data-page h1{margin-top:22px;font-size:clamp(1.7rem,4vw,2.2rem)}
+.data-page .panel{margin:18px 0;padding:clamp(18px,4vw,28px)}
+.data-page h2{font-size:1.2rem;margin:0}
+.data-page p{margin:10px 0;line-height:1.65}
+.data-line,.data-summary dl div,.data-actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.data-line strong,.data-summary dd{color:var(--deep);font-variant-numeric:tabular-nums;font-weight:700;margin:0}
+.data-line strong{font-size:1.35rem}
+.data-summary dl{margin:16px 0 6px}
+.data-summary dl div{border-top:1px solid var(--line);padding:12px 0;line-height:1.55}
+.data-summary dt{margin:0;color:var(--body)}
+.data-actions{justify-content:flex-start;gap:4px 22px}
+.data-page .pills{margin-block:18px}
+.data-page .plain,.data-page .pill,footer a,footer button{min-height:44px;display:inline-flex;align-items:center}
+.data-page .red{color:var(--red)}
+.data-page .btn.red{border-color:#e9cdc9;margin-top:8px}
+.data-page button:disabled{opacity:.6;cursor:default}
+footer{flex-wrap:wrap}
+footer a{color:var(--deep);font-weight:650;text-decoration:none}
+@media(max-width:540px){footer{justify-content:space-between;gap:0 10px}footer button{margin-left:0}footer span:first-child{width:auto}footer span:nth-child(2){flex:1}footer button{flex-basis:55%}.data-page .pills{gap:6px}.data-page .pill{padding:10px 14px}.privacy-tools{gap:5px 12px}}
+.data-actions [hidden]{display:none}
+.privacy-tools .pill[aria-pressed=false]{color:#006249;background:#edf8f3;border-color:#bcded1}
+.privacy-tools .pill[aria-pressed=true]{color:#7b4513;background:#fff6e9;border-color:#edddc4}
+.data-page .panel{box-shadow:none}
+.data-page .data-actions:empty{display:none}

@@ -48,11 +48,12 @@ export function continueWork(records,ui,avoid){
  if(!r)return ''
  const {esc,act}=ui
  return `<aside class="work-nudge"><div><small>${closed(r)?'내가 다음에 써 볼 질문':r.due?'돌아볼 업무 · '+esc(r.due):'결과를 기다리는 업무'}</small>
- <p>${esc(closed(r)?r.learn||r.takeQuestion||r.question||r.title:r.title)}</p></div>
+ <p>${closed(r)?'지난 회고의 질문을 다음 업무에 적용해 보세요.':'저장한 업무 계획을 열어 결과를 남겨 보세요.'}</p></div>
  ${closed(r)&&(r.learn||r.takeQuestion||r.question)?act('reuse:'+esc(r.id),'다음 업무에 쓰기','btn white'):openLink(r,ui)}</aside>`
 }
 export function trail(records,ui){
  const {own,done,applied,open}=personalSummary(records)
+ const hide=ui.discreet!==false
  const {link,act,esc}=ui
  if(!own.length){
   const r=records.find(x=>caseKey(x)&&x.takeQuestion&&lessons[x.focusId])
@@ -61,9 +62,9 @@ export function trail(records,ui){
  return `<section class="panel personal"><h2>내 업무에서 달라진 점</h2>
  <div class="work-counts">${[['결과 대기',open.length],['회고 완료',done.length],['질문을 쓴 회고',applied.length]].map(([t,n])=>`<div><small>${t}</small><b>${n}건</b></div>`).join('')}</div>
  <p class="hint">실제 업무만 집계해요. 회고 중 이전에 가져온 질문이 있는 건을 따로 표시해요.</p>
- ${open.length?`<div class="pending-work"><div><small>${open[0].due?'다시 볼 날짜 · '+esc(open[0].due):'결과를 기다리고 있어요'}</small><b>${esc(open[0].title)}</b></div>${openLink(open[0],ui)}</div>`:''}
- ${done.length?`<div class="past-work"><h3>최근 회고</h3>${done.slice(0,3).map((r,i)=>`<details ${i?'':'open'}><summary><small>${esc(r.reflected||r.changed||r.date)}</small>${esc(r.title)}</summary>
- <ol class="thought-trail">${[['처음 생각',r.reason],['가져온 질문',r.takeQuestion],['해 보기로 한 일',r.action],[changeLabels[r.change]||'실제 결과',r.result],['다음에 써 볼 질문',r.learn]].map(([name,value])=>value?`<li><b>${esc(name)}</b><p>${esc(value)}</p></li>`:'').join('')}</ol>
+ ${open.length?`<div class="pending-work"><div><small>${open[0].due?'다시 볼 날짜 · '+esc(open[0].due):'결과를 기다리고 있어요'}</small><b>${hide?'저장한 업무 계획':esc(open[0].title)}</b></div>${openLink(open[0],ui)}</div>`:''}
+ ${done.length?`<div class="past-work"><h3>최근 회고</h3>${done.slice(0,3).map((r,i)=>`<details><summary><small>${esc(r.reflected||r.changed||r.date)}</small>${hide?'업무 회고 '+(i+1):esc(r.title)}</summary>
+ ${hide?'':`<ol class="thought-trail">${[['처음 생각',r.reason],['가져온 질문',r.takeQuestion],['해 보기로 한 일',r.action],[changeLabels[r.change]||'실제 결과',r.result],['다음에 써 볼 질문',r.learn]].map(([name,value])=>value?`<li><b>${esc(name)}</b><p>${esc(value)}</p></li>`:'').join('')}</ol>`}
  <div class="pills">${openLink(r,ui)}${r.learn||r.takeQuestion||r.question?act('reuse:'+esc(r.id),'이 질문을 다음 업무에 쓰기','plain'):''}</div></details>`).join('')}</div>`:''}
  ${link('check','새 업무 점검하기','plain')}</section>`
 }

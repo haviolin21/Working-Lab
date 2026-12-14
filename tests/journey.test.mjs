@@ -128,6 +128,8 @@ test('기존 진도 복원 후 복습 저장, 질문별 초안 분리, 업무 �
  assert.equal(data.records[0].change,1)
  assert.ok(data.records[0].reflected)
  await import('../dist/app.js?boot=journey2')
+ assert.doesNotMatch(main.innerHTML,/이번엔 &lt;어디에&gt; 쓸까/)
+ click('discreet')
  assert.match(main.innerHTML,/판단을 바꿨어요/)
  assert.match(main.innerHTML,/이번엔 &lt;어디에&gt; 쓸까/)
  follow('#home')

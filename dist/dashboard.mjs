@@ -1,3 +1,4 @@
+import {privateEntry} from './safety.mjs'
 import {resumeTrial} from './first-steps.mjs'
 import {meetingTile} from './meeting-view.mjs'
 import {meetingCase} from './meeting.mjs'
@@ -96,7 +97,7 @@ function cover(model,ui,project){
   style='reflect'
   eyebrow=icon('notebook',17)+`${caseKey(due[0])?'사례 연습':due[0].source==='free'?'내 업무':due[0].source?'가상 업무':'성장 기록'} · 오늘 돌아볼 기록 ${due.length}개`
   heading='그때의 판단은<br><em>어떤 결과</em>로 이어졌나요?'
-  description=`<span class="due-title">${esc(due[0].title)}</span>처음 생각과 실제로 일어난 일을 비교해 보세요.`
+  description=`<span class="due-title">${privateEntry(due[0])?'내 업무 기록':esc(due[0].title)}</span>처음 생각과 실제로 일어난 일을 비교해 보세요.`
   action=link('records/'+esc(due[0].id),icon('pen',18)+'회고 작성하기')
  }else if(advanced&&(!activeTime&&!resumeProject||advanced.touched>activeTime)){
   style='resume'
@@ -182,10 +183,10 @@ function revisit(model,records,{icon,link,esc,act}){
  ].filter(id=>lessons[id]))].slice(0,3)
  const displayed=model.due[0]||(!model.current&&!model.next?model.prompt:null)
  const note=records.find(r=>r.id!==displayed?.id)
- const question=note?.learn?.trim()||note?.takeQuestion||note?.question
+ const question=privateEntry(note)?'':note?.learn?.trim()||note?.takeQuestion||note?.question
  if(!note&&!topics.length)return ''
  return `<section class="revisit" aria-label="최근 학습">
- ${note?link('records/'+esc(note.id),`<b>${icon('notebook',18)}${question?'기록에 남긴 질문':'최근 성장 기록'}</b><p>${esc(question||note.title)}</p>`,'recent-question'):''}
+ ${note?link('records/'+esc(note.id),`<b>${icon('notebook',18)}${question?'기록에 남긴 질문':'최근 성장 기록'}</b><p>${privateEntry(note)?'내 업무 기록 열기':esc(question||note.title)}</p>`,'recent-question'):''}
  ${topics.length?`<div class="refresh-topics"><b>${icon('book',18)}다시 살펴볼 개념</b><div>${topics.map(id=>act('concept:'+id,lessons[id].name,'concept-key')).join('')}</div></div>`:''}
  </section>`
 }
