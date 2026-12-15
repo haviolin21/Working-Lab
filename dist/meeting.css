@@ -65,3 +65,22 @@
  .mt-more summary{padding:11px 0 3px;font-size:.92rem;color:var(--deep)}
  .mt-talk .mt-wide{display:none}
 }
+.mt-sources{margin:16px 0 12px}
+.mt-source-options{display:flex;flex-wrap:wrap;gap:6px}
+.mt-source-options .ab-pick{flex:1 1 auto;padding:8px;text-align:center;font-size:.96rem;min-height:44px;word-break:keep-all}
+.mt-source-options .ab-pick[aria-pressed=true]{background:var(--deep);color:white}
+.mt-page .mt-start{margin-top:0}
+#mt-evidence{scroll-margin-top:74px}
+#mt-evidence:focus-visible,#iq-question:focus-visible,#ab-question:focus-visible{outline:2px solid #24664b;outline-offset:3px}
+.mt-evidence>p span{display:inline-block}
+@media(max-width:840px){
+ .mt-start{gap:10px}
+ .mt-start .mt-evidence,.mt-start .mt-opening{padding:14px}
+ .mt-start .mt-evidence dl,.mt-start .mt-evidence p,.mt-start .ab-more{margin-top:5px}
+ .mt-start .mt-evidence dl>div{padding:7px 0}
+ .mt-start .mt-evidence dd{font-size:1.1rem}
+ .mt-start .mt-evidence p{font-size:.94rem;line-height:1.5}
+ .mt-start .mt-evidence summary{min-height:44px;padding:10px 0 4px}
+ .mt-source-options .ab-pick{padding-inline:6px}
+ .mt-start .mt-opening .ab-pills{margin-top:8px}
+}

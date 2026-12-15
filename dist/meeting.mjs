@@ -1,4 +1,4 @@
-import {initial,restoreExperiment,options,outcome,explanation,pp,fmt,pText} from './experiment.mjs'
+import {initial,restoreExperiment,options,outcome,experimentReview,explanation,pp,fmt,pText} from './experiment.mjs'
 export const meetingCase={
  key:'meeting',name:'실무 회의와 설득',level:'응용',domain:'의사결정',industry:'이커머스',
  roles:['서비스 기획','운영·CX','데이터 분석','마케팅','사업 개발'],needs:['실험 설계','성과 비교','의견 조율'],
@@ -71,20 +71,32 @@ export function details(m){
  ]
  return {x,capacity,traffic,signal,impact,stats,note,rule,watch,next,scope,change,over,advice,answer}
 }
+export function meetingReview(m,d=details(m)){
+ const {x,scope,over,impact,capacity,rule}=d
+ const base=experimentReview({...m.data,action:scope},x)
+ const count=scope===0?fmt(impact[m.plan].extra):''
+ const load=scope!==0?'':over?'추가 확인이 주 '+count+'명으로 팀 한도 '+capacity+'명을 넘어요. ':'추가 확인은 주 '+count+'명으로 팀 한도 '+capacity+'명 이내예요. '
+ if(x.best===0&&over)return {matches:false,prompt:'팀이 감당할 수 있는 범위는 어디까지일까요?',status:'처리 여력 다시 확인',proposal:'적용 범위 축소 후 단계적으로 확대',reason:load+'적용 비율을 낮추거나 인력을 먼저 확보하세요.'}
+ const reason=load+(base.matches&&scope===0?'첫 구매율은 '+pp(x.purchase.diff)+' 올라 목표 '+pp(m.data.target)+'를 충족했고, '+d.signal+'률 상승폭은 '+pp(x.safety.diff)+'로 중단선 '+pp(m.data.limit)+' 미만이에요. '+d.advice:rule)
+ const prompt=x.stop&&scope===0?'처리 여력과 고객 불편은 어떻게 다른가요?':base.prompt
+ return {...base,prompt,proposal:proposals[x.best],reason}
+}
 export function minutes(m){
- const {x,scope,signal,impact,change,watch,advice,next,answer,traffic}=details(m)
+ const d=details(m),v=meetingReview(m,d)
+ const {x,scope,signal,impact,change,watch,next,answer,traffic}=d
  const r=m.data,action=scope===0?next[0]+' '+watch:next[scope]
  const ownerTasks=['예상 구매 증가와 적용 비용을 비교','첫 구매율과 표본을 다시 확인','불편이 발생한 단계와 추가 확인 인원을 점검']
  const tasks=['확대 여부 검토','실험 재개 여부 검토','수정안 재시험 여부 검토']
  const due=scope===0&&m.date<2?'중간 점검입니다. 첫 주 고객 전체의 7일 내 구매는 14일 후에 확인하세요.':scope===2&&m.date>0?'노출은 지금 멈추고 다음 회의에서 보완 결과를 봅니다.':''
  return [
+ ['내 제안',choices[m.plan]],['검토 의견',v.status+' · 사전 기준에 따른 제안 · '+v.proposal+'. '+v.reason],
  ['안건','가입을 5단계에서 3단계로 줄이는 안을 어디까지 적용할까요?'],
  ['실험 근거',options.audience[r.audience]+' · 그룹당 '+fmt(x.n)+'명 · 첫 구매율 +'+pp(x.purchase.diff)+' (목표 +'+pp(r.target)+') · '+signal+'률 +'+pp(x.safety.diff)+' (중단선 +'+pp(r.limit)+'). '+detailsStats(x)],
  ['첫 제안',proposals[m.opening]],...answer.map((q,i)=>[q.role+'에게 한 답',m.spoken[i].trim()||q.replies[m.answers[i]]]),
  ['최종 제안',change],...(m.memo.trim()?[['결정 근거와 조건',m.memo.trim()]]:[]),
- ['실행 계획',action+(scope===0?' 주 '+fmt(traffic)+'명 중 '+fmt(impact[m.plan].users)+'명에게 적용하면 추가 확인은 약 '+impact[m.plan].extra+'명으로 예상돼요.':'')],
+ [v.matches?'실행 계획':'내 제안대로 진행할 경우',action+(scope===0?' 주 '+fmt(traffic)+'명 중 '+fmt(impact[m.plan].users)+'명에게 적용하면 추가 확인은 약 '+impact[m.plan].extra+'명으로 예상돼요.':'')],
  ['담당과 기한',owners[m.owner]+' · '+dates[m.date]+'에 '+ownerTasks[m.owner]+'하고 '+(due&&scope===0?'중간 결과 공유':tasks[scope])+'. '+due],
- ['검토 의견',advice]
+
  ]
 }
 function detailsStats(x){return x.early?'조기 중단으로 첫 구매 효과 판정 보류.':pText(x.stats.p)}

@@ -90,7 +90,7 @@ html{scroll-padding-block:16px calc(16px + var(--nav-space) + var(--dock-space))
 .nav.practice .brand{font-size:1.28rem}
 .nav.practice .brand img{width:25px}
 .nav.practice .plain,.q-top .plain,.q-mine .plain,.chosen-line .plain{min-height:44px;color:var(--deep);font-size:1rem;white-space:nowrap;padding-inline:3px}
-html:has(.advance-dock,.idea-bar){--dock-space:calc(76px + var(--safe-bottom))}
+html:has(.idea-bar){--dock-space:calc(76px + var(--safe-bottom))}
 .narrow.quick-page{max-width:690px;margin-block:16px 44px}
 .quick-page .q-top{margin:0 2px 12px;color:var(--text);font-weight:650;font-size:1rem}
 .q-top i{font-style:normal;margin-inline:6px;color:#7d948b}
@@ -130,7 +130,50 @@ html:has(.advance-dock,.idea-bar){--dock-space:calc(76px + var(--safe-bottom))}
 .chosen-line+.reason,.chosen-line+.interview{margin-top:5px}
 :is(.course,.primer) :is(.one-hint .plain,.subline .plain,.below .plain,.toggle,.tried-options summary,.guide-switch,.plain.retry-choice){min-height:44px}
 :is(.course,.primer) .opt{min-height:50px}
-.course .advance-dock,.discovery .idea-bar{padding-block:12px max(12px,var(--safe-bottom));background:white;box-shadow:0 -12px 14px -13px #192c2521}
+.course .advance-dock,.discovery .idea-bar{padding-block:12px max(12px,var(--safe-bottom));background:white}
+.discovery .idea-bar{box-shadow:0 -12px 14px -13px #192c2521}
+.course .advance-dock{border-top:1px solid var(--line)}
+.course .trial-origin{font-size:.95rem;margin:10px 0;color:var(--deep);line-height:1.5;overflow-wrap:anywhere}
+.dictionary{padding-top:24px}
+.course .amount-options{grid-template-columns:repeat(auto-fit,minmax(min(4.45rem,100%),1fr));gap:6px}
+.course .amount-options .opt{display:flex;flex-flow:column;align-items:center;justify-content:center;padding:10px 3px;text-align:center;gap:3px;min-width:0;font-variant-numeric:tabular-nums}
+.course .amount-options .opt .radio{display:none}
+.course .amount-options .opt .option-tag{margin:0;padding:0}
+.course .amount-options .opt[aria-pressed=true]{box-shadow:inset 0 0 0 1px currentColor;font-weight:750}
+@media(max-width:380px){
+ .course .panel:has(.amount-options){padding:10px 14px 18px}
+ .course .panel:has(.amount-options) .subline{margin-bottom:4px}
+ .course .panel:has(.amount-options) .lead{margin-top:6px;line-height:1.5}
+ .course .panel:has(.amount-options) .trial-origin{margin:4px 0 8px;line-height:1.4}
+ .course .panel:has(.amount-options) .equation-focus{margin-block:10px;padding-block:9px}
+ .course .panel .amount-options{margin-top:8px}
+ .dictionary{padding-top:12px}
+ .dictionary .concept-search{margin-top:12px}
+ .dictionary .search-actions summary{padding-block:4px}
+ .dictionary .topic-section{margin-top:12px}
+ .dictionary .topic-list{margin-top:10px}
+}
+.dictionary .search-actions{display:flex;align-items:baseline;gap:8px 14px;flex-wrap:wrap;max-width:690px}
+.dictionary .search-actions details{flex:1 1 10rem;margin:0;border:none;padding:0;background:none}
+.dictionary .search-actions summary,.dictionary .search-actions .plain{display:flex;align-items:center;color:var(--deep);min-height:44px;font-size:.95rem}
+.dictionary .search-actions summary{justify-content:flex-start;gap:10px}
+.dictionary .search-actions summary::after{content:'＋';margin-left:0}
+.dictionary .search-actions details[open] summary::after{content:'−'}
+.dictionary .search-actions .plain[hidden]{display:none}
+.dictionary .search-actions:has(details[open]) details{flex-basis:100%}
+.dictionary .situation-list{margin:6px 0 12px}
+.dictionary .concept-search{margin-bottom:0}
+.dictionary #topicResult{outline-offset:4px}
+.dictionary .count-topics{margin-top:10px}
+.pr-page .pr-origin,.rt-page .rt-origin{margin:12px 0 16px;padding:12px 16px;line-height:1.55;font-size:1rem;color:var(--deep);background:var(--light);border-radius:12px;overflow-wrap:anywhere}
+.pr-page .pr-origin b{display:block;margin-bottom:3px}
+.gl-page .memo-stats .memo-row{overflow-wrap:anywhere}
+@media(max-width:610px){
+ .gl-page .memo-stats .memo-row{grid-template-columns:minmax(0,1fr) auto}
+ .gl-page .memo-row small{max-width:6.5rem;text-align:right}
+ .course .panel .question-set h2{margin-top:18px}
+ .course .panel .equation-focus{margin-block:14px;padding-block:12px}
+}
 .course .advance-dock .btn,.discovery .idea-bar .btn{min-height:48px}
 .course :is(.lead,.reason p,.story,.opt,.tip,.change-copy),.primer .purpose p,.panel .idea-coach{font-size:1rem}
 @media(max-width:760px){
@@ -177,7 +220,7 @@ html:has(.advance-dock,.idea-bar){--dock-space:calc(76px + var(--safe-bottom))}
  .q-mine{gap:6px}
 }
 @media(max-height:480px){
- html:has(.advance-dock,.idea-bar){--dock-space:0px}
+ html:has(.idea-bar){--dock-space:0px}
  .course .advance-dock,.discovery .idea-bar{position:static;box-shadow:none}
 }
 
@@ -349,7 +392,7 @@ html:has(.advance-dock,.idea-bar){--dock-space:calc(76px + var(--safe-bottom))}
 /* Follow the same decision from the trial into the full exercise. */
 .quick-page .panel{overflow:visible}
 .quick-page .q-dock,.quick-page .q-stage{display:grid;gap:9px;margin-top:16px;text-align:center}
-.quick-page .q-dock{position:sticky;bottom:0;z-index:2;background:white;padding:12px 0 max(12px,var(--safe-bottom,0px));border-top:1px solid var(--line);box-shadow:0 -12px 10px -8px #ffffffed}
+.quick-page .q-dock{background:white;padding:12px 0 max(12px,var(--safe-bottom,0px));border-top:1px solid var(--line)}
 .quick-page .q-dock b{font-size:1rem;line-height:1.45}
 .quick-page .q-dock .btn,.quick-page .q-stage .btn{min-height:50px;width:100%;padding-inline:10px}
 .quick-page .q-links{display:flex;align-items:center;justify-content:center;gap:20px;flex-wrap:wrap;margin-top:8px}
@@ -378,7 +421,7 @@ html:has(.advance-dock,.idea-bar){--dock-space:calc(76px + var(--safe-bottom))}
  .quick-page .q-top i{display:none}
  .quick-page .q-top span{font-size:.93rem}
 }
-@media(max-height:490px){.quick-page .q-dock{position:static}}
+
 .quick-page .q-retry[aria-pressed=true]{color:#844509;background:#fff6e5;border-color:#a25a13;box-shadow:inset 0 0 0 1px #a25a13}
 .q-rethink .q-meaning{background:#fff7e9}
 .q-rethink .q-meaning b{color:#844509}

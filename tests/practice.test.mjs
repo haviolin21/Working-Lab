@@ -16,7 +16,7 @@ import {storageKey as priorityKey, freshPriority, fromMemo, briefing, restorePri
 import {decision as retroSource, freshRetro, facts, restoreRetro, reportText, retroKey} from '../dist/retro.mjs'
 
 let run=0
-async function lab(seed=[]){
+async function lab(seed=[],initialRoute='discovery'){
  const handlers={},listen=(name,cb)=>handlers[name]=cb
  const main={querySelector(){return null},classList:{toggle(){}},focus(){}}
  const modal={showModal(){this.open=true},close(){this.open=false},querySelector(){return null}}
@@ -24,7 +24,7 @@ async function lab(seed=[]){
  const nodes={main,dialog:modal,'#actionError':err,'#workError':err,'#error':err,'#coaching details':{},'#advice':{},'[name=action]':{focus(){}},'#findTerm':{},'#topicResult':{},'#header':{},'.idea-error':err,'#toast':toasts}
  globalThis.document={querySelector:q=>nodes[q]||null,addEventListener:listen}
  globalThis.window={addEventListener:listen,scrollTo(){},scrollY:0}
- globalThis.location=new URL('https://example.test/#discovery')
+ globalThis.location=new URL('https://example.test/#'+initialRoute)
  globalThis.localStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}
  const view=()=>(modal.open?modal:main).innerHTML
  const follow=hash=>{location.hash=hash;handlers.hashchange();return view()}
@@ -902,7 +902,7 @@ test('실험 결정서로 회의하기, 답변 고치기, 저장 후 복원과 �
  site.click('mt:opening:0')
  site.click('mt:next')
  site.click('mt:answer:0')
- assert.match(site.view(),/다시 생각해/)
+ assert.match(site.view(),/다시 확인/)
  site.click('mt:answer:1')
  assert.match(site.view(),/잘 짚었어요/)
  site.click('mt:save')
@@ -2086,4 +2086,198 @@ test('저장 안내에서 데이터 관리로 이동하고 같은 화면에서 �
  assert.equal(location.hash,'#data')
  a.click('privacy')
  assert.match(a.click('openData'),/전체 초기화/)
+})
+
+test('U02 · 3분 체험에서 계산으로 넘어가면 먼저 답하고 나서 합계 풀이가 나온다',async()=>{
+ const a=await lab()
+ a.follow('try')
+ a.click('quick:pick:0')
+ for(const [step,id] of [['visitors','conversion:0'],['mix','mixCheck:0'],['summary','review:0']]){
+  a.follow('try/'+step)
+  a.click('quick:'+id)
+ }
+ const unit=a.click('quick:continue')
+ assert.match(unit,/3분 실습에서 다시 고른 답/)
+ assert.ok(unit.indexOf('pick:unit:0')<unit.indexOf('explain:unit'))
+ a.click('pick:unit:1')
+ const quiz=a.click('advance')
+ assert.match(quiz,/5,000원 × \?건 = 300만 원/)
+ assert.doesNotMatch(quiz,/600건을 팔면|5,000원 × 600건 = 300만 원/)
+ assert.match(a.click('pick:test:1'),/5,000원 × 600건 = 300만 원/)
+ assert.equal(a.store.size,0)
+})
+test('U03 · 사전 상황 목록은 접혀 시작하고, 검수 검색과 빈 결과를 지워 전체로 돌아간다',async()=>{
+ const a=await lab(),start=a.follow('concepts')
+ assert.match(start,/<details id="searchIdeas"><summary>상황별로 찾기/)
+ assert.match(start,/상품 검수를 자동화해도 될까요/)
+ const page=a.search('상품 검수 자동화')
+ assert.match(page,/관련 개념 2개/)
+ assert.match(page,/#concepts\/accuracy/)
+ assert.match(page,/#concepts\/recheck/)
+ assert.match(a.search('없는검색어입니다'),/조금 더 짧게/)
+ a.click('clearSearch')
+ assert.match(a.follow('concepts'),/전체 개념/)
+ assert.equal(a.store.size,0)
+})
+test('U05 · 성장 메모의 세 지표와 직접 작성한 제안의 가상 수치를 구분한다',async()=>{
+ for(const k of storyKeys)for(const trial of [0,1]){
+  const c=growthCases[k],g=Object.assign(freshGrowth(),{step:3,pick:c.focus,focus:c.omtm,star:c.north,trial})
+  const r=growthResult(k,g)
+  Object.assign(g.notes[trial],{decision:r.advice,action:'직접 쓴 '+k,reason:'가상 결과 확인'})
+  const a=await lab([[growthKey(k),JSON.stringify(g)]])
+  const stats=a.follow('growth/'+k).split('class="memo-stats"')[1].split('class="gl-prompt"')[0]
+  assert.equal(stats.match(/class="memo-row"/g).length,3)
+  assert.ok(stats.includes(c.starBase+'명 → '+r.people+'명'))
+  if(k==='startup'&&trial===1)assert.match(stats,/6명 감소/)
+  assert.ok(a.follow('priority/'+k).includes('직접 쓴 '+k))
+  a.click('pr:first:0')
+  const board=a.click('pr:next')
+  assert.match(board,/A안은 성장 메모에 직접 쓴 제안/)
+  assert.match(board,/연습용 예시/)
+  assert.ok(board.indexOf('연습용 예시')<board.indexOf('pr-ranking'))
+  a.write('estimate','reach','321')
+  assert.match(a.follow('priority/'+k),/수정한 예상치/)
+ }
+})
+test('U06 · 질문을 새로 적은 회고와 이전 질문을 활용한 회고를 구별한다',async()=>{
+ const record={...workFixture('sample','결정 유지'),learn:'가상 질문'}
+ const a=await lab(recordSeed(record))
+ const page=a.follow('records')
+ assert.match(page,/이전 질문 활용<\/small><b>0건/)
+ assert.doesNotMatch(page,/가상 질문|질문을 쓴 회고/)
+ const b=await lab(recordSeed({...record,takeQuestion:'이전 가상 질문'}))
+ assert.match(b.follow('records'),/이전 질문 활용<\/small><b>1건/)
+})
+const paths36={
+ startup:['initial','question','hyp','prototype','target','measure','reading','decision','transfer'],
+ lesson:['first','cost','conversion','unit','test','free','exp','outcome','final','transfer'],
+ review:['q0','q1','q2','transfer']
+}
+for(const [k,steps] of Object.entries(paths36))for(const mode of ['guided','direct','solo']){
+ test('Q02 · '+k+' '+mode+' 시작부터 실전 재판단, 완료 저장과 재접속까지',async()=>{
+  const a=await lab()
+  a.follow(mode==='guided'?'learn/'+k:'cases/'+k)
+  a.click('start:'+k+':'+mode)
+  if(mode!=='solo')for(const field of steps){
+   if(field!=='free'){
+    const page=a.view()
+    assert.ok(page.includes('data-do="pick:'+field+':0"'),field)
+    assert.ok(page.indexOf('data-do="pick:'+field+':0"')<page.indexOf('data-do="advance"'))
+    a.click('pick:'+field+':0')
+    if(field==='first')a.click('pick:because:0')
+    if(field==='final')a.click('pick:ground:0')
+   }
+   a.click('advance')
+  }
+  for(const cmd of ['lab:choice:0','advance','lab:reason:1','lab:probe:2','advance','lab:revise:1','advance'])a.click(cmd)
+  assert.match(a.view(),mode==='solo'?/실전 완료/:/연습 완료/)
+  assert.equal(a.store.size,0)
+  a.click('logCase')
+  const [record]=storedRecords(a)
+  assert.equal(record.lab.revised[record.lab.world],1)
+  const b=await lab(a.store)
+  assert.ok(b.follow('records').includes('#records/'+record.id))
+  assert.doesNotMatch(b.follow('records/'+record.id),/undefined|NaN/)
+  assert.deepEqual(storedRecords(b),[record])
+ })
+}
+
+test('U01 · 포트폴리오에서 바로 여는 열일곱 경로는 빈 저장소에서 해당 과제로 시작한다',async()=>{
+ const links={
+  '':/1분 체험 시작하기/, cases:/사례 탐색/, check:/오늘 어떤 결정을/, concepts:/개념이나 고민 검색/,
+  experiment:/가입을 5단계에서/, 'growth/startup':/어디서 변화가/, inspection:/자동 검수를 확대/,
+  'learn/lesson':/쇼핑몰 쿠폰/, 'learn/review':/고객 문의/, 'learn/startup':/러닝 모임/,
+  meeting:/새 가입 화면을 어디까지/, 'priority/startup':/딱 하나만/, records:/첫 기록을 남겨/,
+  reports:/보고서에서 놓친 근거/, 'retro/startup':/4주 뒤, 얼마나/, roadmap:/학습 로드맵/, try:/quick:pick:0/
+ }
+ assert.equal(Object.keys(links).length,17)
+ for(const [path,expected] of Object.entries(links)){
+  const a=await lab([],path)
+  assert.match(a.view(),expected,path)
+  assert.doesNotMatch(a.view(),/NaN|undefined/)
+  if(path==='try'){
+   assert.doesNotMatch(a.view(),/quick-result|내 선택 ·/)
+   for(const i of [0,1,2])assert.ok(a.view().includes('quick:pick:'+i))
+  }
+  assert.equal(a.store.size,0,path)
+ }
+})
+
+test('회의 자료가 표보다 앞에 있고 전환 취소 후의 첫 선택과 확정 후 수치가 섞이지 않는다',async()=>{
+ const {follow,click,view}=await lab()
+ const initial=follow('meeting')
+ assert.ok(initial.indexOf('mt:source:0')<initial.indexOf('id="mt-evidence"'))
+ assert.ok(initial.indexOf('id="mt-evidence"')<initial.indexOf('mt:opening:0'))
+ assert.doesNotMatch(initial,/첫 구매 목표 달성|불편으로 조기 중단/)
+ click('mt:opening:1')
+ assert.match(click('mt:source:2'),/저장하지 않은 회의/)
+ click('close')
+ assert.match(view(),/mt:opening:1" aria-pressed="true"/)
+ click('mt:source:2')
+ assert.match(click('mt:switch'),/모바일 가입 시작자 · 그룹당 3,000명/)
+ assert.doesNotMatch(view(),/15,000명|mt:opening:1" aria-pressed="true"/)
+ assert.match(click('mt:source:1'),/목표 \+1.5%p/)
+})
+test('첫 질문 바로가기는 실험과 검수의 답이나 저장 기록을 바꾸지 않는다',async()=>{
+ const {follow,click,store}=await lab()
+ for(const [route,key] of [['experiment','ab'],['inspection','iq']]){
+  const before=follow(route)
+  assert.match(before,new RegExp('id="'+key+'-question" tabindex="-1"'))
+  assert.equal(click(key+':jump'),before)
+ }
+ assert.equal(store.size,0)
+})
+
+test('예전 결정을 열어도 목록에 자유 입력을 표시하지 않고 기록을 변경하지 않는다',async()=>{
+ const {examples,start,meetingKey}=await import('../dist/meeting.mjs')
+ const {experimentKey}=await import('../dist/experiment.mjs')
+ const m={...start(examples[2],2),step:5,opening:2,answers:[0,0,2],plan:1,owner:2,date:1,memo:'가상 검토 A',spoken:['대화 내용 A','','']}
+ const e={item:{...examples[0],weeks:1,reason:'가상 검토 B'},previous:null}
+ const seed=new Map([[meetingKey,JSON.stringify({final:m,draft:null})],[experimentKey,JSON.stringify({final:e,draft:null})]])
+ const {follow,store}=await lab(seed)
+ const list=follow('records')
+ assert.match(list,/50% 적용.*중단 기준 다시 확인.*18명.*0.6%p/s)
+ assert.match(list,/점차 확대.*모집 인원 다시 확인.*5,000명.*14,751명/s)
+ assert.doesNotMatch(list,/가상 검토|대화 내용/)
+ const archive=follow('meeting/saved')
+ assert.match(archive,/중단 기준 다시 확인.*대화 내용 A.*가상 검토 A.*내가 고른 답.*모두 구매하지는 않아요/s)
+ assert.doesNotMatch(archive,/mt:keep|mt:back/)
+ assert.match(follow('experiment/saved'),/모집 인원 다시 확인.*가상 검토 B/s)
+ assert.deepEqual(store,seed)
+})
+test('근거를 덧붙이거나 수정해도 직접 저장하기 전까지 이전 결정서를 보존한다',async()=>{
+ const {experimentKey}=await import('../dist/experiment.mjs')
+ const {examples}=await import('../dist/meeting.mjs')
+ const e={item:{...examples[0],weeks:1,reason:'원래 근거'},previous:null}
+ const seed=JSON.stringify({final:e,draft:null})
+ const {follow,click,store}=await lab([[experimentKey,seed]])
+ follow('experiment')
+ assert.match(click('ab:keep'),/원래 근거/)
+ assert.match(click('ab:next'),/모집 인원 다시 확인/)
+ click('ab:back')
+ click('ab:action:1')
+ assert.match(click('ab:next'),/사전 기준과 일치해요.*원래 근거/s)
+ assert.equal(store.get(experimentKey),seed)
+ assert.match(click('ab:finish'),/교체할까요/)
+ click('ab:replace')
+ assert.equal(JSON.parse(store.get(experimentKey)).final.item.action,1)
+})
+test('쿠폰 재판단 이후 다른 업무의 첫 근거와 힌트 이후 메모를 분리하며 진도에 저장하지 않는다',async()=>{
+ const {follow,click,write,store}=await lab()
+ follow('try');click('quick:pick:0')
+ follow('try/visitors');click('quick:conversion:0')
+ follow('try/mix');click('quick:mixCheck:0')
+ assert.doesNotMatch(follow('try/summary'),/상담 인원/)
+ const first=click('quick:review:2')
+ assert.match(first,/상담 인원/)
+ assert.doesNotMatch(first,/건당 처리 시간|시간대별 문의|560분/)
+ write('transfer','beforeNote','가상 근거 <자료>')
+ const second=click('quick:reveal')
+ assert.match(second,/가상 근거 &lt;자료&gt;.*주문량.*건당 처리 시간.*560분.*시간대별 문의/s)
+ assert.doesNotMatch(second,/data-transfer="beforeNote"|<자료>/)
+ write('transfer','afterNote','가상 보충 메모')
+ assert.match(click('quick:review:0'),/가상 근거 &lt;자료&gt;.*가상 보충 메모/s)
+ click('quick:continue')
+ assert.doesNotMatch(follow('lesson'),/가상 근거|가상 보충/)
+ assert.doesNotMatch(JSON.stringify([...store]),/가상 근거|가상 보충/)
 })

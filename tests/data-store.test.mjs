@@ -129,3 +129,19 @@ test('손상된 응용 진도는 건수에서 제외하고 읽을 수 있는 결
  assert.equal(counts.applied,1)
  assert.deepEqual(bad,[key])
 })
+
+for(const days of [30,90,180])test('Q05 · '+days+'일 보관 직전과 당일, 이후 및 마지막 수정일 기준',()=>{
+ const date=n=>new Date(Date.UTC(2026,0,1+n)).toISOString().slice(0,10)
+ for(const shift of [-1,0,1]){
+  const recent={...real,id:'3',changed:date(6)}
+  const s=setup({[KEY]:{records:[real,sample,recent]},other:{preserve:true}})
+  retention(s,days,date(2))
+  const when=days+2+shift
+  assert.equal(expire(s,date(when)).removed,shift<0?0:1)
+  assert.deepEqual(JSON.parse(s.getItem(KEY)).records,shift<0?[real,sample,recent]:[sample,recent])
+  assert.equal(expire(s,date(when)).removed,0)
+  assert.equal(expire(s,date(days+6)).removed,shift<0?2:1)
+  assert.deepEqual(JSON.parse(s.getItem(KEY)).records,[sample])
+  assert.equal(s.getItem('other'),'{"preserve":true}')
+ }
+})

@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {experimentKey,initial,targets,detectable,limits,restoreExperiment,ready,requiredPerArm,schedule,twoProportions,outcome,brief} from '../dist/experiment.mjs'
+import {experimentKey,initial,targets,detectable,limits,restoreExperiment,ready,requiredPerArm,schedule,twoProportions,outcome,brief,experimentReview} from '../dist/experiment.mjs'
 import {experimentPractice} from '../dist/experiment-controller.mjs'
 import {experimentView} from '../dist/experiment-view.mjs'
 import {experimentIds,experimentTopics} from '../dist/experiment-concepts.mjs'
@@ -148,4 +148,45 @@ test('설계 비교는 중단, 목표 미달, 확대의 이유와 실제 소요 
  assert.match(audienceChange,/총 소요 기간<\/th><td>28일<\/td><td>14일/)
  assert.match(audienceChange,/전체에는 모바일도 포함/)
  assert.doesNotMatch(brief(stop),/첫 구매율 차이 · p/)
+})
+
+test('첫 판단 전에는 근거를 묻지 않고 문제를 바꾸면 이전 선택 근거만 비운다',()=>{
+ const h=harness(new Map()),q='어떤 숫자가 그 판단을 뒷받침하나요?'
+ assert.ok(!h.page().includes(q))
+ h.click('problem',1)
+ assert.match(h.page(),/다시 확인.*취소 기록/)
+ assert.ok(!h.page().includes(q))
+ h.click('problem',0)
+ assert.ok(h.page().includes(q))
+ h.click('evidence',0)
+ h.click('problem',1)
+ h.click('problem',0)
+ assert.doesNotMatch(h.page(),/검증할 가설로/)
+ assert.match(h.page(),/data-do="ab:evidence:0" aria-pressed="false"/)
+})
+test('표본 미달과 중단선 도달, 일치 여부를 저장본과 복사문 앞에서 설명한다',()=>{
+ for(const [params,match] of [[{weeks:1},/모집 인원 다시 확인.*5,000명.*14,751명/s],[{risk:1,limit:2},/중단 기준 다시 확인.*0.2%p에 닿았어요/s],[{},/사전 기준과 일치/]]){
+  const s=active({...params,step:5,action:0,reason:'근거 <A>'})
+  const view=experimentView(s,ui,null,true,true)
+  assert.match(view.split('검증할 변화')[0],match)
+  assert.match(brief(s).split('문제와 근거')[0],match)
+  assert.match(view,/근거 &lt;A&gt;/)
+  assert.doesNotMatch(view,/내 판단 유지|제안 수정/)
+ }
+})
+
+test('432가지 설계에서 선택 세 가지를 각각 유지하며 화면과 복사문의 검토 의견을 일치시킨다',()=>{
+ let checks=0
+ for(const audience of [0,1])for(const target of targets)for(const mde of detectable)for(const weeks of [0,1,2,4])for(const risk of [0,1])for(const limit of limits){
+  for(const action of [0,1,2]){
+   const s=active({step:5,audience,target,mde,weeks,risk,limit,action})
+   const v=experimentReview(s),x=outcome(s),text=brief(s),page=experimentView(s,ui,null,true,true)
+   assert.equal(v.matches,x.best===action)
+   assert.equal(s.action,action)
+   assert.ok(text.includes(v.proposal)&&page.includes(v.proposal))
+   assert.ok(text.includes(v.reason)&&page.includes(ui.esc(v.reason)))
+   checks++
+  }
+ }
+ assert.equal(checks,1296)
 })

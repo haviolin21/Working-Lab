@@ -68,7 +68,29 @@ export function probeFeedback(s,field,q,ui){
  <div class="q-stage">${ui.link(visitors?'try/mix':'try/summary',visitors?'손님을 두 그룹으로 나눠 보기':'처음 내 선택과 비교하기')}</div>
  ${right?'':ui.act('quick:retry:'+field,'위에서 다시 풀기','plain wl-retry')}</section>`
 }
-export function recap(s,{act,link},it){
+// This optional transfer exercise lives only in the current trial, never in a saved lesson.
+function transfer(s,act,esc){
+ const shown=!!s.compared
+ const note=(key,title)=>`<label class="ab-field">${title} <small>선택 사항</small>
+ <textarea rows="2" maxlength="240" autocomplete="off" data-transfer="${key}">${s[key]?esc(s[key]):''}</textarea></label>`
+ return `<section class="wl-transfer" aria-labelledby="transfer-question">
+ <span>다른 업무에 적용해 보기 · 선택</span>
+ <h2 id="transfer-question">지난달보다 문의가 30% 줄었어요. 다음 달 상담 인원을 줄여도 될까요?</h2>
+ <details class="q-expand" ${shown||s.beforeNote?'open':''}><summary>내 근거를 떠올리고 비교해 보기</summary>
+ <p>무엇부터 확인할지, 왜 그 자료가 필요한지 먼저 말해 보세요.</p>
+ <small>메모는 이 탭에서만 보이고 새로고침하면 사라져요. 가상의 내용만 적어 주세요.</small>
+ ${shown?`<div class="wl-before"><b>처음 떠올린 근거</b><p>${s.beforeNote?.trim()?esc(s.beforeNote):'적어 둔 메모가 없어요.'}</p></div>
+ <div class="wl-checks" id="transfer-checks" tabindex="-1">
+ <h3>내가 떠올린 근거와 비교해 보세요</h3>
+ <p><b>주문량</b>도 줄었나요? 주문 100건당 문의가 늘었다면 고객이 겪는 불편을 더 살펴봐야 해요.</p>
+ <p><b>건당 처리 시간</b>은 어떤가요? 100건에 5분씩이면 500분, 70건에 8분씩이면 560분이 필요해요.</p>
+ <p><b>시간대별 문의</b>는 고른가요? 점심시간에 몰리면 그 시간에는 여전히 같은 인원이 필요할 수 있어요.</p>
+ </div>
+ ${note('afterNote','판단을 유지하거나 바꾼 이유')}`:
+ `${note('beforeNote','처음 떠올린 근거와 이유')}${act('quick:reveal','생각한 뒤 비교하기','btn white')}`}
+ </details></section>`
+}
+export function recap(s,{act,link,esc},it){
  const revisited=Number.isInteger(s.review)&&s.review>=0&&s.review<choices.length
  const keep=s.pick===s.review
  const guidance=[
@@ -96,6 +118,7 @@ export function recap(s,{act,link},it){
  '할인액을 절반으로 낮춘 조건부터 작게 시험해 보겠습니다.',
  '방문자 한 명당 얼마가 남는지, 쿠폰을 준 그룹과 주지 않은 그룹으로 나눠 확인하겠습니다.'
  ][s.review]}”</p></div></details>`:''}
+ ${revisited?transfer(s,act,esc):''}
  ${it.active||it.done?`<p>진행한 쿠폰 사례와 이번 체험의 답은 따로 유지해요.</p>
  <div class="q-stage">${link(it.destination,(revisited?'':'비교 건너뛰고 ')+(it.active?'쿠폰 사례 이어서 하기':'쿠폰 사례 결과 보기'),revisited?'btn':'plain wl-skip')}</div>`:
  !revisited?act('quick:continue','비교 건너뛰고 쿠폰 실습으로','plain wl-skip'):
@@ -103,7 +126,7 @@ export function recap(s,{act,link},it){
  <span>지금까지 고른 답을 가져와요. 남은 ${remaining}개 화면에서 계산부터 최종 제안까지 직접 해 봐요.</span>
  ${act('quick:continue','1,000원 쿠폰으로 실험하기')}</div>`}`
 }
-export function trialNote(s){
+export function trialNote(s,style='wl-carried'){
  if(!s.fromTrial||!Number.isInteger(s.trialReview)||!choices[s.trialReview])return ''
- return `<p class="wl-carried">3분 실습에서 다시 고른 답 · <b>${choices[s.trialReview]}</b></p>`
+ return `<p class="${style}">3분 실습에서 다시 고른 답 · <b>${choices[s.trialReview]}</b></p>`
 }

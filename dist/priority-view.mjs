@@ -30,9 +30,18 @@ function options(k,s,ui,final=false){
   ${final?`<span class="pr-meta"><strong>${briefScore(s,i)}</strong><small class="${row.days>s.capacity?'over':''}">${row.days}일 · ${row.days>s.capacity?(row.days-s.capacity)+'일 초과':'이번 주 가능'}</small></span>`:''}`,'pr-option',pressed(on))
  }).join('')}</div>`
 }
+function estimateOrigin(k,s){
+ const own=s.source.action&&s.source.action!==briefing(k,s.source).follow
+ const changed=s.rows.some((row,i)=>Object.entries(defaults(k,i)).some(([key,v])=>row[key]!==v))
+ if(!own&&!changed)return ''
+ const source=own?'A안은 성장 메모에 직접 쓴 제안이에요. ':''
+ const note=changed?'수정한 예상치를 반영했어요. 바꾸지 않은 항목에는 예시 수치를 써요.':'인원과 작업일 등은 연습용 예시예요. 제안에 맞게 수치를 바꿔 보세요.'
+ return `<p class="pr-origin"><b>비교에 쓰는 숫자</b>${source}${note}</p>`
+}
 function candidates(k,s,ui){
  const {link,esc}=ui,b=briefing(k,s.source)
  return `<p>${plans[k].goal} 어떤 일부터 시작할까요?</p>
+ ${s.source.mine?`<p class="pr-origin"><b>성장 메모에서 가져온 근거</b>${b.observed}</p>`:''}
  ${options(k,s,ui)}
  <p class="pr-hint">첫 선택은 근거와 일정을 비교한 뒤에 바꿀 수 있어요.</p>
  <details class="memo-detail"><summary>${s.source.mine?'내 성장 메모에서 가져온 근거':'예시 성장 메모 보기'}</summary>
@@ -61,7 +70,7 @@ export function board(k,s,ui){
   return act('pr:inspect:'+i,`<span class="pr-place">${place}위</span>${tag(i)}<span class="pr-bar"><b>${title(k,s,i)}</b><span><i style="width:${100*n/top}%"></i></span></span><strong>${decimal(n)}<small>점</small></strong>`,'pr-rank',pressed(i===s.inspect))
  }).join('')}</div>`
  const both=lead(s,0)===lead(s,1)
- return `${list}<div class="pr-readout"><b>${m===2?'우선 검토':best.length>1?'공동 1위':'1위'} · ${lead(s,m)}</b>
+ return `${estimateOrigin(k,s)}${list}<div class="pr-readout"><b>${m===2?'우선 검토':best.length>1?'공동 1위':'1위'} · ${lead(s,m)}</b>
  <p>${m===2?'효과와 작업일이 같아도 대상 인원이나 근거 수준이 다를 수 있어요.':both?'지금은 두 방법이 같은 후보를 골랐어요. 아래에서 대상 인원을 바꾸면 RICE 점수만 달라져요.':`RICE는 ${lead(s,0)}, ICE는 ${lead(s,1)}이 앞서요. RICE는 대상 인원을 반영하고 ICE는 실행하기 쉬운 일을 높게 평가해요.`}</p></div>`
 }
 function formula(s){
@@ -111,6 +120,7 @@ function decide(k,s,ui){
  <p>${s.capacity===2?'갑작스러운 고객 대응으로 이틀만 남았어요.':s.capacity===8?'다른 팀의 지원을 받아 두 사람이 나흘씩 일할 수 있어요.':'한 명이 하루는 정기 업무를 하고 나흘을 쓸 수 있어요.'}</p></div>
  <div class="pr-line"><h2>${usingMethod(s.method)} 비교한 결과</h2>${act('pr:edit:1','방법·수치 변경','plain')}</div>
  <p>${!fit.length?'현재 일정으로 마칠 수 있는 후보가 없어요. 지원을 받거나 할 일의 범위를 줄여 작업일을 다시 잡으세요.':unavailable?`${lead(s)}이 앞서지만 일정이 부족해요. 가능한 후보 중에서는 ${lead(s,s.method,true)}부터 살펴보세요.`:`이번 주 가능한 후보 중 ${lead(s,s.method,true)}이 앞서요. 지난 실험에서 놓친 문제까지 해결하는지도 생각해 보세요.`}</p>
+ ${estimateOrigin(k,s)}
  ${options(k,s,ui,true)}
  ${s.pick<0?'':!fits(s)?`<div class="idea-coach caution pr-check" role="status"><b>${code(s.pick)}은 ${s.rows[s.pick].days-s.capacity}일이 더 필요해요.</b>다른 후보를 선택하거나 지원을 받을 수 있는지 확인해 보세요. 작업을 줄이기로 했다면 비교 화면에서 작업일을 수정하세요.</div>`:`<div class="pr-check">
  <div class="idea-coach"><b>${s.first===s.pick?'첫 선택을 유지했어요.':code(s.first)+'에서 '+code(s.pick)+'으로 바꿨어요.'}</b>${selected.why}${selected.prompt}</div>

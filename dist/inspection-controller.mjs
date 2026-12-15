@@ -1,3 +1,4 @@
+import {revisitChoice} from './decision-review.mjs'
 import {progressFor} from './progress.mjs'
 import {inspectionKey,newInspection,restoreInspection,ready,report,stages,options} from './inspection.mjs'
 import {inspectionView} from './inspection-view.mjs'
@@ -100,6 +101,7 @@ export function inspectionPractice({ui,render,notify,modal,confirmBox,popup}){
    return save()
   }
   if(key==='replace'){modal.close();return save()}
+  if(key==='jump'&&!s.step)return revisitChoice('#iq-question')
   if(key==='guide'){s.guided=!s.guided;return render(false,'iq:guide')}
   if(key==='next'&&s.step<5){
    if(s.step===1&&s.answers[s.product]>=0&&s.product<2)s.product++

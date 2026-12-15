@@ -27,7 +27,7 @@
 .q-where p.wl-detail{font-size:.95rem;margin:10px 0 16px;line-height:1.5}
 .quick-page .wl-bridge{gap:4px}
 .wl-bridge small{font-size:.92rem;color:#51645e;margin-bottom:5px}
-.quick-page .q-expand{scroll-margin-bottom:145px}
+.quick-page .q-expand{scroll-margin-bottom:16px}
 .quick-page .q-meaning,.wl-result{scroll-margin-block:20px}
 .wl-result>p{line-height:1.55;margin:4px 0 12px}
 .wl-result>b{font-size:1.12rem}
@@ -99,3 +99,19 @@
 
 .quick-page .wl-skip{display:flex;margin:10px auto 0;min-height:46px;padding:10px 4px;align-items:center;justify-content:center;color:#48645c;font-size:1rem;text-decoration:underline;text-underline-offset:4px}
 .quick-page .wl-skip:hover{color:var(--deep)}
+.wl-transfer{border:1px solid #d5e7dd;border-radius:16px;background:#f3f9f5;padding:18px;margin:20px 0;overflow-wrap:anywhere}
+.wl-transfer>span,.wl-transfer h3{font-size:1rem;color:var(--deep);font-weight:700}
+.quick-page .wl-transfer h2{margin:8px 0;font-size:1.17rem;line-height:1.48}
+.wl-transfer small{font-size:.92rem;line-height:1.45;color:#50665f}
+.wl-transfer .ab-field textarea{font-size:1rem;background:white}
+.wl-transfer .btn{margin-top:12px}
+.wl-transfer .wl-before{white-space:pre-wrap;border-left:3px solid #1d7358;padding-left:14px;margin:17px 0}
+.wl-checks{margin-top:18px;border-top:1px solid #c6dfd1;padding-top:15px}
+.wl-checks:focus-visible{outline:2px solid var(--deep);outline-offset:5px}
+.wl-transfer .wl-before p,.wl-transfer .wl-checks p{margin-top:6px;line-height:1.65}
+.wl-review-record>strong{display:inline-block;font-size:.94rem;color:#126046;background:#e4f5eb;padding:4px 9px;border-radius:7px;margin:6px 0}
+.wl-review-record>strong.wl-recheck{background:#fff2db;color:#804308}
+.wl-review-record details{border:0;margin:0}
+.wl-review-record summary{min-height:44px;padding:10px 0;line-height:1.45;color:var(--deep);font-weight:650}
+.wl-review-record details p{margin-bottom:9px}
+.mt-retry{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}

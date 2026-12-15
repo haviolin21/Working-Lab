@@ -91,9 +91,18 @@ export function explanation(s,x=outcome(s)){
  if(!x.goal)return '두 그룹 간 차이는 통계적으로 유의하지만 관측한 상승폭 '+pp(x.purchase.diff)+'가 팀의 목표 '+pp(s.target)+'보다 작아요. 어떤 단계가 여전히 구매를 막는지 확인해 보세요.'
  return '첫 구매율 상승폭이 목표에 도달했고 통계적으로 유의해요. 정한 중단선도 넘지 않았어요. 이번 대상 안에서 조금씩 확대하고 같은 지표를 계속 확인하세요.'
 }
+export function experimentReview(s,x=outcome(s)){
+ const matches=s.action===x.best
+ const criterion=x.stop?'중단 기준':!x.enough?'모집 인원':!x.stats.significant?'통계 기준':!x.goal?'첫 구매 목표':'확대 조건'
+ const prompt=x.stop?'어떤 수치가 중단을 결정했나요?':!x.enough?'그룹마다 몇 명이 필요했나요?':!x.stats.significant?'두 그룹의 차이를 어디까지 믿을 수 있나요?':!x.goal?'관측된 상승폭과 목표는 얼마나 다른가요?':'확대하기 전 어떤 조건을 확인했나요?'
+ return {matches,prompt,status:matches?'사전 기준과 일치해요':criterion+' 다시 확인',proposal:options.action[x.best],reason:explanation(s,x)}
+}
 export function brief(s){
- const x=outcome(s)
+ const x=outcome(s),v=experimentReview(s,x)
  return ['회원가입 A/B 실험 결정서 · 학습용 가상 자료',
+ '내 제안 · '+options.action[s.action],
+ '검토 의견 · '+v.status,'사전 기준에 따른 제안 · '+v.proposal+' · '+v.reason,
+ s.reason.trim()?'내 근거 · '+s.reason.trim():'',
  '문제와 근거 · 가입 시작자 1,000명 중 400명이 가입을 마치지 못했습니다.',
  '대상과 배정 · '+options.audience[s.audience]+'를 같은 기간에 무작위로 절반씩 배정했습니다.',
  '가설 · 5단계에서 3단계로 줄이면 처음 배정한 사람의 7일 내 첫 구매율이 높아질 것입니다.',
@@ -102,7 +111,5 @@ export function brief(s){
  '중단선 · '+x.safety.label+'이 기존보다 '+pp(s.limit)+' 이상 오르면 중단',
  '가상 결과 · 모집 '+x.weeks+'주, 그룹당 '+fmt(x.n)+'명, 총 '+x.days+'일',
  ...[x.signup,x.purchase,x.safety].map(row=>row.label+' · 기존 '+percent(row.a)+' / 변경 '+percent(row.b)+' (+'+pp(row.diff)+')'),
- x.early?'부작용으로 일찍 종료해 첫 구매율은 참고 수치로만 봅니다.':'첫 구매율 차이 · '+pText(x.stats.p),
- '내 제안 · '+options.action[s.action],s.reason.trim()?'내 근거 · '+s.reason.trim():'',
- '검토 의견 · '+options.action[x.best]+'. '+explanation(s,x)].filter(Boolean).join('\n')
+ x.early?'부작용으로 일찍 종료해 첫 구매율은 참고 수치로만 봅니다.':'첫 구매율 차이 · '+pText(x.stats.p)].filter(Boolean).join('\n')
 }

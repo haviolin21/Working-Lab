@@ -20,7 +20,9 @@ test('이전 기록과 진도를 복원하고 실전만 진행해도 비교 전�
   if(prev!==location.hash)events.hashchange()
  }
  await import('../dist/app.js?boot=old')
- assert.match(page.innerHTML,/600건을 팔면 얼마가 남을까요/)
+ assert.match(page.innerHTML,/지난주만큼 남기려면 몇 건을 팔아야 할까요/)
+ assert.match(page.innerHTML,/data-do="pick:test:1"/)
+ assert.doesNotMatch(page.innerHTML,/5,000원 × 600건 = 300만 원/)
  assert.equal(store.draft.part,1)
  assert.equal(store.draft.flow,7)
  follow('#records/old')

@@ -22,7 +22,7 @@ function card(s,ui){
 function before(s,f,ui){
  return `<p>회고는 다음 결정을 더 잘하기 위해 기대와 실제 결과가 달랐던 이유를 살펴보는 일이에요. 먼저 팀이 기대한 변화부터 볼게요.</p>
  ${card(s,ui)}
- <small class="idea-caption">${s.source.mine?'할 일과 담당자는 결정서에서 가져왔어요. 결과는 선택한 안에 맞춰 준비한 가상 자료예요.':'결정서가 없어도 이 예시로 바로 해 볼 수 있어요. 모든 숫자는 연습용이에요.'}</small>
+ <p class="rt-origin">${s.source.mine?'할 일과 담당자는 결정서에서 가져왔어요. 4주 뒤 결과는 선택한 안에 맞춰 준비한 가상 자료예요. 직접 쓴 문장은 결과에 영향을 주지 않아요.':'결정서가 없어도 이 예시로 바로 해 볼 수 있어요. 모든 숫자는 연습용이에요.'}</p>
  <h2>이번 팀의 목표</h2>
  <div class="rt-goal"><b>${f.head}</b>
  <div class="rt-numbers"><div>지난 4주<strong>${f.base.people}명</strong></div><div>이번 목표<strong>${f.target}명</strong></div><div>늘릴 인원<strong>+${f.p.goal}명</strong></div></div></div>

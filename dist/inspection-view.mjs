@@ -39,12 +39,13 @@ const before=[
 function first(s,a){
  return `<h1>검수 시간이 절반으로 줄었어요.<br>자동 검수를 확대할까요?</h1>
  <p>온라인 쇼핑몰에서 운동화를 판매하기 전, 상품 정보가 실제 제품과 맞는지 확인하는 일을 맡았어요. 같은 상품 1,000건을 두 방식으로 검수해 봤어요.</p>
+ ${a('jump','첫 질문으로 이동 ↓','plain wl-jump','aria-controls="iq-question"')}
  ${s.guided?firstSteps('inspection') :''}
  <div class="iq-bench"><div><b>상품 1,000건에 든 작업 시간</b>
  ${bar('사람이 검수',human.minutes)}${bar('자동 검수',machine.minutes,'iq-fast')}
  <p>자료 준비와 결과 처리까지 포함한 시간이에요.</p></div>${shoe()}</div>
  ${hint(s,'자동 검수는 어떤 일인가요?','프로그램이 상품명, 옵션, 사진을 비교해 판매해도 될지 판단하는 일이에요. 잠시 후 상품 세 건을 직접 살펴보고 프로그램의 판단과 비교할 거예요.')}
- <h2>지금 팀에 무엇을 제안하시겠어요?</h2>
+ <h2 id="iq-question" tabindex="-1">지금 팀에 무엇을 제안하시겠어요?</h2>
  ${answers(a,'first',options,s.first)}
  ${s.first>=0?msg('첫 판단을 남겼어요',before[s.first]):'<p class="iq-sub">지금은 예상만 해 보세요. 실제 검수 결과를 보고 결정을 바꿀 수 있어요.</p>'}`
 }

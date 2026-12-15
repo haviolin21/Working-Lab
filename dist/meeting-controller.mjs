@@ -1,5 +1,6 @@
+import {revisitChoice,reviewRecord} from './decision-review.mjs'
 import {progressFor} from './progress.mjs'
-import {start,restore,meetingKey,stages,examples,minutesText,ready,choices} from './meeting.mjs'
+import {start,restore,meetingKey,stages,examples,minutesText,ready,choices,meetingReview} from './meeting.mjs'
 import {meetingView} from './meeting-view.mjs'
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
 export function meetingPractice({ui,render,notify,modal,confirmBox,popup,experiment}){
@@ -31,7 +32,7 @@ export function meetingPractice({ui,render,notify,modal,confirmBox,popup,experim
   if(!draft&&!final)return ''
   return `<section class="rp-record"><h2>실무 회의와 설득</h2>
    ${draft?`<div class="rp-row">${ui.link('meeting/draft','저장한 회의 · '+stages[draft.step],'plain')}${ui.act('mt:delete:draft','진도 삭제','plain')}</div>`:''}
-   ${final?`<div class="rp-record-item"><p>가입 절차 개편 · ${choices[final.plan]}</p><div class="rp-row">${ui.link('meeting/saved','저장한 회의록 보기','plain')}${ui.act('mt:delete:final','회의록 삭제','plain')}</div></div>`:''}</section>`
+   ${final?`<div class="rp-record-item"><h3>가입 절차 개편</h3>${reviewRecord(choices[final.plan],meetingReview(final),ui.esc)}<div class="rp-row">${ui.link('meeting/saved','저장한 회의록 보기','plain')}${ui.act('mt:delete:final','회의록 삭제','plain')}</div></div>`:''}</section>`
  }
  function input(el){
   const i=m.step-1,k=el.dataset.mtField
@@ -64,8 +65,11 @@ export function meetingPractice({ui,render,notify,modal,confirmBox,popup,experim
   m=next;enter()
  }
  function enter(){
-  if(location.hash==='#meeting')render(true)
-  else location.hash='meeting'
+  if(location.hash!=='#meeting'){location.hash='meeting';return}
+  render(false)
+  const table=document.querySelector('#mt-evidence')
+  table?.focus?.({preventScroll:true})
+  table?.scrollIntoView?.({block:'start'})
  }
  function click(k,arg){
   if(k==='bring'){
@@ -104,6 +108,12 @@ export function meetingPractice({ui,render,notify,modal,confirmBox,popup,experim
    if(k==='replace')modal.close()
    if(persist(null,structuredClone(m))){render(false);notify('성장 기록에 회의록을 저장했어요.')}
    return
+  }
+  if((k==='back'||k==='keep')&&m.step===5){
+   m.step=4
+   progress.touch(meetingKey)
+   render(false)
+   return revisitChoice(k==='keep'?'[data-mt-field="memo"]':'[data-do="mt:plan:'+m.plan+'"]')
   }
   if(k==='back'&&m.step>0){m.step--;progress.touch(meetingKey);return render(true)}
   if(k==='next'&&ready(m)){m.step++;progress.touch(meetingKey);return render(true)}

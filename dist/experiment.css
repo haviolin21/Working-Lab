@@ -142,3 +142,14 @@
  .ab-pane{padding:14px}
  .ab-head>span{font-size:.83rem}
 }
+/* A filled circle indicates selection only. Correctness is explained in words. */
+.ab-choices .ab-pick[aria-pressed=true],.mt-plans .ab-pick[aria-pressed=true]{border-color:#33648d;background:#eff6ff;color:#234465;box-shadow:inset 0 0 0 .5px #33648d}
+.ab-choices .ab-pick[aria-pressed=true]>span:first-child{background:#33648d;box-shadow:inset 0 0 0 4px white;border-color:#33648d}
+.ab-mine{font-size:.9rem;font-weight:730;display:block;margin-bottom:3px}
+.decision-review{margin:6px 0 20px}
+.decision-review>strong{display:block;font-size:1.09rem;margin-bottom:4px}
+.ab-memo .decision-review p{color:inherit;margin:7px 0 0}
+.decision-review .ab-buttons{margin-top:13px;justify-content:start;flex-wrap:wrap}
+.decision-review small{display:block;margin-top:9px;font-size:.9rem}
+.mt-limits{margin-top:14px;border-top:1px solid #cfdfd8;padding-top:12px;font-size:.96rem;line-height:1.65}
+.ab-page .plain.wl-jump,.iq-page .plain.wl-jump{display:inline-flex;align-items:center;color:var(--deep);min-height:44px;font-size:.98rem;font-weight:650}

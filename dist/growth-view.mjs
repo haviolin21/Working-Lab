@@ -118,6 +118,7 @@ function memo(k,s,ui){
  return `<div class="memo-focus">
  <div class="memo-stats"><b>실험 ${s.trial?'B':'A'} · ${r.name}</b><small>4주 뒤 · 가상 결과</small>
  ${stat(metric(c,'focus'),r.base.rate,r.rate,r.rate>=c.target)}
+ <div class="memo-row"><span>북극성 지표 · ${metric(c,'star')}</span><b>${c.starBase}명 → ${r.people}명</b><small class="${r.people<c.starBase?'down':'up'}">${r.people===c.starBase?'변화 없음':Math.abs(r.people-c.starBase)+'명 '+(r.people<c.starBase?'감소':'증가')}</small></div>
  ${stat(c.guard,c.floor,r.guard,r.guard>=c.floor)}</div>
  <div class="gl-prompt"><h2>내 결정 · ${decisions[a.decision]}</h2>${act('grow:edit:2','결정 수정','plain')}</div>
  <p>${r.explain}</p>

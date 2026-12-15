@@ -55,6 +55,7 @@ export const guides={
  capacity:['한 사람이 시간 안에 끝낼 수 있는 건수 × 동시에 일하는 사람 수','한 건에 10분이면 한 사람은 한 시간에 6건','둘이서 12건까지 처리해도 15건이 들어오면 3건이 남아요.','가능한 양과 들어온 양을 같은 시간대끼리 비교해요. 평균 처리 시간만으로 실제 대기 시간을 확정할 수는 없어요.','load frequency','capacityCheck','capacity']
 }
 export const situations=[
+ ['상품 검수를 자동화해도 될까요?',/검수자동화|자동검수|상품검수/,'accuracy recheck'],
  ['실험을 얼마나 오래 할까요?',/실험설계|성공기준|최소검출|유의성|실험기간|실험을얼마나|ab테스트|가설수립/,'hypothesis splitTest mde duration significance decisionRule'],
  ['보고서의 숫자가 맞는지 궁금해요',/보고서|판단오류|숫자가맞|데이터해석/,'baseRate median simpson selection survivor sampleSize vanity season causal'],
  ['회고를 어떻게 시작할까요?',/회고|실행후검토|주간회의|주간점검|다음시도/,'aar wbr kpt'],

@@ -15,7 +15,7 @@ export function caseBody(key,field,s,ui){
  const {title,tip,quizBlock,act,choices,fields,note,table,receipt,startLesson,simulator}=ui
  const formula=t=>`<div class="formula equation-focus">${t}</div>`
  const sub=t=>`<p class="story-line">${t}</p>`
- const question=()=>(field==='outcome'?'':ui.explain())+quizBlock(key,field,s)
+ const question=()=>quizBlock(key,field,s)+ui.explain()
  const brief=(tag,text)=>`<div class="context-row"><b>${tag}</b>${text}</div>`
  if(field==='transfer'){
   const transfer={
@@ -62,13 +62,13 @@ export function caseBody(key,field,s,ui){
     ${table(['방문자','평소','행사'],[['처음 방문','5,000명','10,000명'],['다시 방문','5,000명','5,000명']])}
     ${quizBlock(key,'mixCheck',s)}</details>
     <details><summary>할인받은 손님이 다시 샀을까요?</summary><p>${data.lenses[2][2]}</p></details>`)
-  case 'unit':return title('쿠폰을 1,000원으로 줄여 볼까요?','이제부터는 1,000원 쿠폰을 가정해 계산해요. 쿠폰을 주기 전에는 원가와 배송비를 빼고 한 건에 6,000원이 남아요.')+formula('6,000원 − 1,000원 = ?')+question()
-  case 'test':return title('600건을 팔면 얼마가 남을까요?','한 건당 5,000원이 남아요. 할인 금액을 줄인 뒤에도 600건을 팔 수 있다고 가정해요.')+formula('5,000원 × 600건 = 300만 원')+question()
+  case 'unit':return title('쿠폰을 1,000원으로 줄여 볼까요?','할인 전에는 한 건에 6,000원이 남아요. 가게가 쿠폰값을 내면 얼마가 남을까요?')+formula('6,000원 − 1,000원 = ?')+question()
+  case 'test':return title('지난주만큼 남기려면 몇 건을 팔아야 할까요?','주문 한 건에 5,000원이 남아요. 300만 원을 남길 최소 주문 수를 고르세요.')+formula('5,000원 × ?건 = 300만 원')+question()
   case 'free':return simulator()+ui.explain()
   case 'exp':return title('쿠폰 덕분에 더 팔렸을까요?','방금까지는 가정한 숫자를 바꿨어요. 이제 실제로 효과를 알아보는 방법을 고를 차례예요.')+
    brief('이번 실험','1,000원 쿠폰을 주는 경우와 쿠폰이 없는 경우를 비교해요.')+tip('비 오는 날 우산 할인 쿠폰을 줬더니 우산이 더 팔렸어요. 쿠폰 덕분일까요, 비가 와서일까요?')+question()
   case 'outcome':return title('1,000원 쿠폰을 시험했어요','같은 기간 손님 2만 명을 무작위로 1만 명씩 나눴어요. 다시 방문해도 원래 팀을 유지했어요.')+
-   ui.explain()+table(['가상 실험','쿠폰 없음','1,000원 쿠폰'],[['주문 수','500건','580건'],['구매전환율','5%','5.8%'],['전체 기여이익','300만 원','290만 원'],['방문자당 기여이익','300원','290원']])+
+   table(['가상 실험','쿠폰 없음','1,000원 쿠폰'],[['주문 수','500건','580건'],['구매전환율','5%','5.8%'],['전체 기여이익','300만 원','290만 원'],['방문자당 기여이익','300원','290원']])+
    tip('맨 아래는 구매하지 않은 사람도 포함해 손님 한 명당 남은 돈을 계산한 값이에요. 290만 원을 1만 명으로 나누면 290원이에요.')+question()
   case 'final':return title('처음의 2,000원 쿠폰으로 돌아가 볼까요?','우리 목표는 가게에 남는 돈을 늘리는 거예요. 첫 판단을 유지해도, 바꿔도 괜찮아요.')+
    brief('2,000원 행사','평소보다 100건 더 팔고도 60만 원 덜 남았어요. 두 주의 손님 구성이 달랐어요.')+

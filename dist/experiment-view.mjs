@@ -1,5 +1,6 @@
+import {reviewPanel} from './decision-review.mjs'
 import {firstSteps} from './first-steps.mjs'
-import {experimentCase,stepNames,options,targets,detectable,limits,pp,percent,fmt,ready,schedule,outcome,pText,explanation} from './experiment.mjs'
+import {experimentCase,stepNames,options,targets,detectable,limits,pp,percent,fmt,ready,schedule,outcome,pText,explanation,experimentReview} from './experiment.mjs'
 
 function diagram(){
  return `<svg class="ab-art" aria-hidden="true" viewBox="0 0 186 118">
@@ -29,27 +30,28 @@ function tools(ui,s){
  const btn=(a,...args)=>act('ab:'+a,...args)
  const choose=(key,values,labels,type='ab-pills')=>`<div class="${type}">${values.map((v,i)=>{
   const on=s[key]===v
-  return btn(key+':'+v,(type==='ab-choices'?`<span aria-hidden="true">${on?ui.icon('tick',14):''}</span>`:'')+'<span>'+labels[i]+'</span>','ab-pick','aria-pressed="'+on+'"')
+  return btn(key+':'+v,(type==='ab-choices'?`<span aria-hidden="true"></span>`:'')+'<span>'+(on&&type==='ab-choices'?'<small class="ab-mine" aria-hidden="true">내 선택</small>':'')+labels[i]+'</span>','ab-pick','aria-pressed="'+on+'"')
  }).join('')}</div>`
  return {...ui,btn,choices:(key)=>choose(key,options[key].map((_,i)=>i),options[key],'ab-choices'),
   pills:(key,arr,labels=arr.map(v=>'+'+pp(v)))=>choose(key,arr,labels),
   info:(id,label)=>study(link,id,label)}
 }
-function hypothesis(s,{choices,esc,info}){
+function hypothesis(s,{choices,esc,info,btn}){
  return `<h1>가입을 5단계에서 3단계로 줄이면<br class="ab-break"> 첫 구매가 늘어날까요?</h1>
- <p class="ab-lead">쇼핑몰에서 처음 구매하는 고객을 늘리는 일을 맡았어요. 팀에서는 가입 절차가 길어서 고객이 떠난다고 생각해요. 먼저 자료로 확인할 수 있는 사실을 찾아보세요.</p>
+ <p class="ab-lead">쇼핑몰에서 처음 구매하는 고객을 늘리는 일을 맡았어요. 먼저 자료로 확인할 수 있는 사실을 찾아보세요.</p>
+ ${btn('jump','첫 질문으로 이동 ↓','plain wl-jump','aria-controls="ab-question"')}
  ${firstSteps('experiment')}
  <div class="ab-grid">
  <section class="ab-pane ab-data"><div class="ab-kicker">이전 방문자 표본 · 한 사람당 한 번</div>
  <h2>몇 명이 첫 구매까지 이어졌나요?</h2>
  <div class="ab-funnel">${[['상품 조회',4000],['가입 시작',1000],['가입 완료',600],['첫 구매',100]].map(([k,n])=>`<div><span>${k}</span><i><i style="width:${n/40}%"></i></i><b>${fmt(n)}명</b></div>`).join('')}</div>
  <p class="ab-sub">가입을 시작한 1,000명 중 100명이 7일 안에 처음 구매했어요. 첫 구매율은 10%예요.</p>
- ${more('현재 자료로는 무엇을 모를까요?','가입을 그만둔 이유는 기록에 없어요. 배송비를 확인하려고 가입 화면을 열었거나, 비밀번호 입력에서 막혔을 수도 있어요.')}
+ ${s.problem===0?more('현재 자료로는 무엇을 모를까요?','가입을 그만둔 이유는 기록에 없어요. 배송비를 확인하려고 가입 화면을 열었거나, 비밀번호 입력에서 막혔을 수도 있어요.') :''}
  </section>
- <section class="ab-pane"><h2>어떤 문제를 먼저 확인할까요?</h2>${choices('problem')}
- ${s.problem===1?tip('구매 후 취소 기록은 없어요. 가입 시작과 완료 사이에서 직접 확인할 수 있는 문제를 골라 보세요.',true):''}
- <h2>가입 도중 이탈을 보여주는 근거는요?</h2>${choices('evidence')}
- ${s.evidence>0?tip(s.evidence===1?'상품을 본 사람 수만으로 가입을 시작한 뒤 얼마나 떠났는지는 알 수 없어요.':'첫 구매까지 가지 않은 사람 중에는 가입을 마친 사람도 있어요. 가입 시작과 완료를 비교하세요.',true):''}
+ <section class="ab-pane"><h2 id="ab-question" tabindex="-1">어떤 문제를 먼저 확인할까요?</h2>${choices('problem')}
+ ${s.problem===1?tip('<b>다시 확인</b> · 구매 후 취소 기록은 없어요. 가입 시작과 완료 사이에서 직접 확인할 수 있는 문제를 골라 보세요.',true):''}
+ ${s.problem===0?`<h2>어떤 숫자가 그 판단을 뒷받침하나요?</h2>${choices('evidence')}
+ ${s.evidence>0?tip('<b>다시 확인</b> · '+(s.evidence===1?'상품을 본 사람 수만으로 가입을 시작한 뒤 얼마나 떠났는지는 알 수 없어요.':'첫 구매까지 가지 않은 사람 중에는 가입을 마친 사람도 있어요. 가입 시작과 완료를 비교하세요.'),true):''}`:''}
  </section></div>
  ${ready(s)?`<section class="ab-pane ab-focus" id="ab-feedback"><div class="ab-kicker">확인한 사실에서 검증할 가설로</div>
  <h2>가입 중 400명이 떠났어요. 절차의 길이가 원인인지는 아직 몰라요.</h2>
@@ -160,18 +162,18 @@ function findings(s,{info,choices,esc}){
  </section>`
 }
 function decision(s,{esc,btn,link,act},prior,saved,archive){
- const x=outcome(s)
- return `<article class="ab-pane ab-memo"><div class="ab-kicker">${archive?'저장한 결정서':'가입 절차 A/B 실험 · 내 제안'}</div>
+ const x=outcome(s),review=experimentReview(s,x)
+ return `<article class="ab-pane ab-memo"><div class="ab-kicker">${archive?'저장한 결정서 · 내 제안':'가입 절차 A/B 실험 · 내 제안'}</div>
  <h1>${options.action[s.action]}</h1>
+ ${reviewPanel(review,{esc,btn},!archive)}
+ ${s.reason.trim()?'<p class="ab-own"><b>내 근거</b> '+esc(s.reason)+'</p>':''}
  <p>처음 가입을 시작한 1,000명 중 400명이 가입을 마치지 못했어요. 화면을 합치면 첫 구매가 늘어날지 비교했어요.</p>
  ${s.hypothesis.trim()?'<p class="ab-own"><b>내 예상</b> '+esc(s.hypothesis)+'</p>':''}
  ${plan(s)}
  <h2>실험 결과</h2>
  <p>${x.weeks}주 모집 · 그룹당 ${fmt(x.n)}명 · ${x.early?'중단선 도달로 조기 종료':pText(x.stats.p).replace('<','&lt;')}</p>
  ${resultsTable(x)}
- ${s.reason.trim()?'<p class="ab-own"><b>내 근거</b> '+esc(s.reason)+'</p>':''}
- ${tip('<b>사전 기준에 따른 제안 · '+options.action[x.best]+'</b><br>'+explanation(s,x),s.action!==x.best)}
- <div class="ab-buttons">${archive?link('experiment','현재 실습 보기','btn white'):btn('back','판단 수정','btn white')}
+ <div class="ab-buttons">${archive?link('experiment','현재 실습 보기','btn white'):''}
  ${saved||archive?btn('copy','결정서 복사'):btn('finish','결정서 저장')}</div>
  <div class="ab-row ab-actions">${saved||archive?link('records','성장 기록 보기','plain'):btn('copy','결정서 복사','plain')}
  ${archive?'':btn('compare','다른 설계로 비교하기','plain')}</div>

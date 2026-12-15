@@ -159,12 +159,12 @@ function startLesson(){
  return `${title('다음 주에도 쿠폰을 줄까요?','오늘은 쇼핑몰 사장님이에요. 다음 주에는 가게에 남는 돈을 늘리고 싶어요.')}
  <p class="story">이번 주에는 모든 주문에 2,000원 할인 쿠폰을 줬어요.<span class="guided"> 손님이 2,000원을 덜 낸 만큼 가게가 부담했어요.</span></p>
  <div class="compare"><div>평소 일주일<b>500건</b></div><div>쿠폰을 준 일주일<b>600건 <em>+20%</em></b></div></div>
- ${mini('lesson','first',draft,ui)}
  <h2>지금이라면 어떻게 하시겠어요?</h2>
  ${tip('지금 보이는 자료만으로 고르셔도 돼요. 다음 화면에서 비용을 함께 살펴봐요.')}
  ${choices('first',data.goals,draft.first)}
  <h3>왜 그렇게 생각했나요?</h3>${choices('because',data.reasons,draft.because,'compact')}
- ${fields('before','다른 이유를 직접 적어도 돼요 <small>선택</small>','한 줄로 적어 보세요.')}`
+ ${fields('before','다른 이유를 직접 적어도 돼요 <small>선택</small>','한 줄로 적어 보세요.')}
+ ${mini('lesson','first',draft,ui)}`
 }
 function receipt(){
  const unit=data.unit, coupon=data.event.coupon, orders=data.event.orders
@@ -242,12 +242,22 @@ function dictionary(){
  const id=route.split('/')[1]
  const back=returnRoute?link(returnRoute,returnRoute==='roadmap'?'로드맵으로 돌아가기':'연습으로 돌아가기','plain'):''
  if(Object.hasOwn(guides,id))return entry(id,scratch,{link,act,icon,project:dictionaryProject},back)
- return `<div class="shell dictionary">${back}${title('개념 사전','용어를 몰라도 괜찮아요. ‘주문은 늘었는데’처럼 일하다 막힌 상황이나 단어를 찾아보세요.')}
- <label class="field concept-search"><span>개념이나 고민 검색</span><input type="search" id="findTerm" value="${esc(query)}" placeholder="예) 주문은 늘었는데, 가설, 문의"></label>
- <div class="pills situation-list">${suggestions.map((v,i)=>act('find:'+i,v||'전체 보기','pill',`aria-pressed="${v===query}"`)).join('')}</div>
- <div id="topicResult" aria-live="polite">${foundTopics(query)}</div></div>`}
+ return `<div class="shell dictionary">${back}${title('개념 사전')}
+ <label class="field concept-search"><span>개념이나 고민 검색</span><input type="search" id="findTerm" value="${esc(query)}" placeholder="예) 주문은 늘었는데, 상품 검수"></label>
+ <div class="search-actions">
+ <details id="searchIdeas"><summary>상황별로 찾기 · ${suggestions.length-1}가지</summary>
+ <div class="pills situation-list">${suggestions.slice(0,-1).map((v,i)=>act('find:'+i,v,'pill',`aria-pressed="${v===query}"`)).join('')}</div></details>
+ ${act('clearSearch','검색 지우기','plain',query?'':'hidden')}</div>
+ <div id="topicResult" tabindex="-1" aria-live="polite">${foundTopics(query)}</div></div>`}
 function findTopics(value){
- query=value;main.querySelectorAll?.('.situation-list button').forEach((el,i)=>el.setAttribute('aria-pressed',suggestions[i]===value));$('#findTerm').value=value;$('#topicResult').innerHTML=foundTopics(value)
+ query=value
+ main.querySelectorAll?.('.situation-list button').forEach((el,i)=>el.setAttribute('aria-pressed',suggestions[i]===value))
+ const suggestionsPanel=$('#searchIdeas'),clear=$('[data-do="clearSearch"]')
+ if(suggestionsPanel)suggestionsPanel.open=false
+ if(clear)clear.hidden=!value
+ const input=$('#findTerm')
+ if(input.value!==value)input.value=value
+ $('#topicResult').innerHTML=foundTopics(value)
 }
 function error(message){
  const el=$('#error'); el.textContent=message;el.scrollIntoView({block:'nearest'})
@@ -289,6 +299,10 @@ function maskEntry(){
   const panel=$('.plan-edit')
   if(panel)panel.open=true
  }
+ const firstChanged=Object.keys(changes).map(key=>main.querySelector(`[data-field="${key}"],[data-fieldnote="${key}"]`)).find(Boolean)
+ const target=firstChanged||main
+ target.focus?.({preventScroll:true})
+ target.scrollIntoView?.({block:firstChanged?'center':'start'})
  notify('가린 내용을 확인한 뒤 다시 저장해 주세요.')
 }
 function inputNotice(obj){
@@ -406,6 +420,7 @@ function previousAnswers(key,field,s,inline=false){
 function quizBlock(key,field,s,mode='pick'){
  const q=books[key][field],v=s[field],has=Number.isInteger(v),ok=v===q.right
  const pending=has&&!ok&&!s.revealed?.[field]&&mode==='pick'&&stage(key,field)==='hint'
+ const calculation=mode==='pick'&&key==='lesson'&&['unit','test'].includes(field)
  const rec=q.advice?'추천 판단':'정답'
  const explanation=Array.isArray(q.why)?q.why[v]:q.why
  const lines=q.options.map((txt,j)=>{
@@ -422,7 +437,8 @@ function quizBlock(key,field,s,mode='pick'){
  ${act('reveal:'+field,q.advice?'추천 판단과 해설 보기':'정답과 해설 보기','plain retry-choice')}</div></div></div>`
  const reply=has&&field==='question'?`<div class="interview"><b>민지의 답변</b><p>${steps[1].replies[v]}</p></div>`:''
  const intro=ok?(q.advice?'이 상황에 잘 맞아요':'맞았어요'):(q.advice?'이 점도 고려해 보세요':'다시 생각해 봐요')
- return `<div class="question-set"><h2>${q.ask}</h2><div class="choices">${lines}</div>
+ const prompt=calculation?`<div class="choices amount-options" role="group" aria-label="${q.ask}">`:`<h2>${q.ask}</h2><div class="choices">`
+ return `<div class="question-set">${prompt}${lines}</div>
  <div class="response" id="feedback-${field}" tabindex="-1" aria-live="polite">${picked}${has?`${reply}<div class="reason ${ok?'positive':'consider'}"><b>${intro}</b><p>${explanation}</p>
  ${ok?'':'<p class="change-copy">위에서 다른 답을 골라 해설을 비교할 수 있어요.</p>'}</div>${previousAnswers(key,field,s,true)}`:''}</div></div>`
 }
@@ -489,7 +505,7 @@ function exercise(){
  ${road(key,s)}
  <article class="panel ${solo?'mission':hint?'hint-stage':''}">
  <div class="row subline"><span class="step-tag">${s.short?['행동 선택','판단 근거','결과 비교'][s.part]:c.groups[s.step]+(group.length>1?' ('+(s.part+1)+'/'+group.length+')':'')}</span>${solo?(field==='impact'?'선택과 결과 비교':'힌트 없이 도전'):hint?'필요할 때만 힌트를 열어 보세요':helpFor(key,field)}</div>
- ${s.fromTrial&&field==='unit'?'<p class="q-carried">체험에서 고른 첫 판단과 두 문제의 답을 가져왔어요. 이번에는 할인액만 바꿔 볼게요.</p>'+trialNote(s):''}
+ ${s.fromTrial&&field==='unit'?(trialNote(s,'trial-origin')||'<p class="trial-origin">체험의 첫 판단과 두 답을 가져왔어요.</p>'):''}
  ${field==='final'&&key==='lesson'?trialNote(s):''}
  ${content}${practiceFigure(key,field,s,scratch)}<div class="error" role="alert" id="error"></div>
  <div class="actions advance-dock">${first||s.short&&field==='plan'?link('cases','사례 목록','btn white'):act('previous','이전','btn white')}
@@ -1076,6 +1092,11 @@ document.addEventListener('input',e=>{
  const t=e.target,f=t.dataset.field
  const status=$('[data-save-state]')
  if(status&&t.closest?.('.idea-panel'))status.textContent=saveText(false,status.dataset.previous==='true')
+ if(t.dataset.transfer&&route==='try/summary'&&trial.review>=0){
+  const key=trial.compared?'afterNote':'beforeNote'
+  if(t.dataset.transfer===key)trial[key]=t.value.slice(0,240)
+  return
+ }
  if(t.dataset.mtField!==undefined)return meetingLab.input(t)
  if(t.dataset.abField!==undefined)return experimentLab.input(t)
  if(t.dataset.rpNote!==undefined)return reportLab.input(t)
@@ -1178,6 +1199,14 @@ document.addEventListener('click',e=>{
     trial.week=Number(i)
     return render(false,idKey)
    }
+   if(b==='reveal'&&step==='summary'&&trial.review>=0&&!trial.compared){
+    trial.compared=true
+    render(false)
+    const checks=$('#transfer-checks')
+    checks?.focus?.({preventScroll:true})
+    checks?.scrollIntoView?.({block:'center'})
+    return
+   }
    if(b==='review'&&step==='summary'&&['0','1','2'].includes(i)){
     trial.review=Number(i)
     render(false,idKey)
@@ -1278,7 +1307,14 @@ document.addEventListener('click',e=>{
  }
  if(a==='exampleOpen')return examplePopup(b)
  if(a==='concept')return conceptDetail(b)
- if(a==='find')return findTopics(suggestions[+b])
+ if(a==='find'||a==='clearSearch'){
+  const next=a==='find'?suggestions[+b]:''
+  findTopics(next)
+  if(next)$('#topicResult')?.focus?.({preventScroll:true})
+  else $('#findTerm')?.focus?.({preventScroll:true})
+  $('#findTerm')?.scrollIntoView?.({block:'nearest'})
+  return
+ }
  if(a==='perspective'){scratch.view=+b;render(false,idKey);return}
  if(a==='explain'||a==='exampleSteps'){
   s[a]??={}

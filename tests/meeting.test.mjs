@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {examples,meetingCase,ready,restore,start,details,minutesText,choices} from '../dist/meeting.mjs'
+import {examples,meetingCase,ready,restore,start,details,minutesText,choices,meetingReview} from '../dist/meeting.mjs'
 import {targets,detectable,limits,outcome} from '../dist/experiment.mjs'
 import {meetingView} from '../dist/meeting-view.mjs'
 import {meetingPractice} from '../dist/meeting-controller.mjs'
@@ -23,7 +23,13 @@ test('432개 회의 자료와 다섯 대안에서 중단선과 주별 업무량,
    assert.equal(v.impact[2].extra,v.traffic*x.safety.diff/1000)
    assert.equal(v.over,plan<3&&v.impact[plan].extra>30)
    if(v.scope!==x.best)assert.match(v.advice,/사전 기준/)
+   const review=meetingReview(m,v)
+   const proposed=plan<3?0:plan-2
+   assert.equal(review.matches,proposed===x.best&&!(plan<3&&v.impact[plan].extra>30))
+   if(x.stop&&proposed!==2)assert.equal(review.status,'중단 기준 다시 확인')
    const txt=minutesText(m)
+   assert.ok(txt.includes(review.reason)&&txt.includes(review.proposal))
+   assert.ok(meetingView(m,ui).includes(ui.esc(review.reason)))
    assert.doesNotMatch(txt,/undefined|NaN|개인 메모|개인 근거/)
    if(x.early)assert.match(txt,/조기 중단/)
    assert.ok(txt.includes(choices[plan])||plan>=3)
@@ -63,4 +69,18 @@ test('저장이 막혀도 진행하며 복사 차단 시 안전한 텍스트를 
  await go('copy')
  assert.match(feedback.at(-1),/&lt;위험&gt;/)
  assert.match(c.page('meeting'),/가입 절차 개편 회의록/)
+})
+
+test('자료와 단서만 제시하고 직접 제안한 뒤 여력과 중단 기준을 구분한다',()=>{
+ const m={...complete(examples[2]),opening:2,plan:1,memo:'가상 질문'}
+ const before=meetingView({...m,step:4,plan:-1},ui)
+ assert.match(before,/도움 요청률 \+0.6%p · 중단선 \+0.5%p/)
+ assert.doesNotMatch(before,/다시 시험하세요|중단 기준 다시 확인/)
+ for(const v of [minutesText(m).split('안건')[0],meetingView(m,ui).split('안건')[0]]){
+  assert.match(v,/50% 적용.*중단 기준 다시 확인.*운영 중단 후 보완.*주 18명.*30명.*0.6%p.*0.5%p/s)
+ }
+ assert.match(minutesText({...m,data:examples[0],plan:2}),/처리 여력 다시 확인.*40명.*30명/)
+ assert.match(minutesText({...m,data:examples[0]}),/사전 기준과 일치해요/)
+ assert.match(minutesText({...m,data:examples[1]}),/첫 구매 목표 다시 확인/)
+ assert.equal(m.memo,'가상 질문')
 })
