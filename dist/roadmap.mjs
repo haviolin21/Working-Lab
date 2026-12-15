@@ -143,7 +143,7 @@ function resumePractice(model,{advanced,resumeProject:project,link,icon,esc}){
  const detail=fromCase?advanced.stage:step.chapter
  const saved=fromCase?advanced.saved:step.locked
  const content=`<span><small>${fromCase?'응용 사례':'프로젝트'} · ${saved?'진행 저장':'이 탭에서 작성 중'}</small>
- <strong>${esc(title)}</strong></span><span class="road-continue">${esc(detail)} 이어서 하기 ${icon('play',16)}</span>`
+ <strong>${esc(title)}</strong></span><span class="road-continue">${esc(fromCase&&advanced.result?advanced.action:detail+' 이어서 하기')} ${icon('play',16)}</span>`
  return link(esc(fromCase?advanced.url:step.url),content,'road-resume')
 }
 export function roadmap(model,selected,ui,illustration){

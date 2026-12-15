@@ -1,4 +1,4 @@
-import {revisitChoice,reviewRecord,updateFinal} from './decision-review.mjs'
+import {pendingResult,revisitChoice,reviewRecord,updateFinal} from './decision-review.mjs'
 import {progressFor} from './progress.mjs'
 import {start,restore,meetingKey,stages,examples,minutesText,ready,choices,meetingReview} from './meeting.mjs'
 import {meetingView} from './meeting-view.mjs'
@@ -26,7 +26,11 @@ export function meetingPractice({ui,render,notify,modal,confirmBox,popup,experim
  }
  function page(route){
   archive=route==='meeting/saved'&&!!final
-  return meetingView(archive?final:m,ui,{archive,saved:saved(),hasExperiment:!!experiment()})
+  const view=archive?final:m,active=experiment(),stored=experiment(true)
+  // A meeting retains only the numerical setup and selected proposal.
+  const matches=item=>view.source===3&&item&&same(view.data,start(item,3).data)
+  const decisionUrl=!archive&&active!==stored&&matches(active)?'experiment':matches(stored)?'experiment/saved':''
+  return meetingView(view,ui,{archive,saved:saved(),hasExperiment:!!active,decisionUrl})
  }
  function records(){
   if(!draft&&!final)return ''
@@ -146,7 +150,8 @@ export function meetingPractice({ui,render,notify,modal,confirmBox,popup,experim
   if(key)revisitChoice('[data-do="mt:'+key+':'+m[key]+'"]')
  }
  function resume(){
-  if(m.step>=5||m.opening<0)return null
+  if(m.opening<0)return null
+  if(m.step===5)return saved()?null:pendingResult('meeting','실무 회의와 설득','회의록',progress.time(meetingKey))
   return {url:'meeting',name:'실무 회의와 설득',stage:stages[m.step]+(m.step>0&&m.step<4?' 담당자의 질문':''),action:'회의 이어가기',saved:saved(),touched:progress.time(meetingKey)}
  }
  return {page,status,resume,returnToAnswer,click,reviewDraft,records,input,hasNotes:()=>!!(draft||final)}

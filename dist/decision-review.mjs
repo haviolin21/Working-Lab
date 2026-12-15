@@ -26,6 +26,11 @@ function finalActions({kind,label,value,saved},btn,link,esc){
 }
 // Do not replace the editor DOM while typing, especially during Korean IME composition.
 export function updateFinal(kind,label,saved,value){
+ const transfer=kind==='ab'&&document.querySelector('[data-do="ab:finish:transfer"]')
+ if(transfer){
+  transfer.disabled=saved
+  transfer.textContent=transferSaveLabel(saved)
+ }
  const save=document.querySelector('[data-do="'+kind+':finish"]')
  if(!save)return
  save.disabled=saved
@@ -33,6 +38,11 @@ export function updateFinal(kind,label,saved,value){
  document.querySelector('.final-hint').hidden=saved
  document.querySelector('.final-link').hidden=!saved
  document.querySelector('.final-note summary').textContent=value?'이유 수정':'이유 덧붙이기'
+}
+export const transferSaveLabel=saved=>saved?'결정서 저장됨':'결정서 먼저 저장'
+export function pendingResult(url,name,label,touched){
+ const stage='미저장 '+label
+ return {url,name,stage,action:stage+' 열기',result:true,saved:false,touched}
 }
 export const draftHint=saved=>saved?'이 브라우저에 저장했어요. 다시 열면 여기서 이어갈 수 있어요.':'진행 저장을 누르면 이 브라우저에서 이어갈 수 있어요. 저장 전에는 새로고침하면 변경 내용이 사라져요.'
 export function updateDraftHint(saved){

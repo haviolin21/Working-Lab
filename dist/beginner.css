@@ -115,3 +115,7 @@
 .wl-review-record summary{min-height:44px;padding:10px 0;line-height:1.45;color:var(--deep);font-weight:650}
 .wl-review-record details p{margin-bottom:9px}
 .mt-retry{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}
+.trial-history{padding:4px 16px;background:#eff4fc;border-radius:12px;overflow-wrap:anywhere}
+.trial-history p{margin:0;padding:10px 0;line-height:1.55}
+.trial-history p+p{border-top:1px solid #d5e1f0}
+.trial-history b{color:var(--deep)}

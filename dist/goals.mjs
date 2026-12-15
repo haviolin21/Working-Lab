@@ -120,7 +120,7 @@ export function goalPage(k,s,note,saved,ui,hasSaved=false){
  ${step>0&&note&&(s.source!==note.method||s.action!==note.action)?`<div class="idea-coach"><b>이 사례에서 작성하던 목표가 있어요.</b>${methods[note.method].name}에서 온 아이디어로 할 일을 바꿀 수 있어요.<div>${act('goal:edit:0','아이디어 가져오기','plain')}</div></div>`:''}
  ${step===0?purpose(k,s,note,ui):[null,metric,setTarget,goalCard][step](k,s,ui)}
  <p class="idea-error" role="alert"></p>
- ${step===3?(resultDock(ui,'goal',saved?'목표 저장 완료':'목표 카드 저장',saved,hasSaved,link('strategy/'+k,'실행 계획 세우기'))):`<div class="idea-bar">${step?act('goal:prev','이전','btn white'):link(note?methodRoute(k,note.method):methodHome(k),'아이디어 발굴','btn white')}
+ ${step===3?(resultDock(ui,'goal',saved?'목표 저장 완료':'목표 카드 저장',saved,hasSaved,link('strategy/'+k,'실행 계획 세우기'),k)):`<div class="idea-bar">${step?act('goal:prev','이전','btn white'):link(note?methodRoute(k,note.method):methodHome(k),'아이디어 발굴','btn white')}
  ${act('goal:next',['지표 고르기','목표치 정하기','목표 카드 보기'][step])}</div>`}
  <div class="idea-storage">${step===3?'':act('goal:save',icon('notebook',16)+(saved?'진행 저장 완료':'진행 저장'),'plain')}
  ${link('records','성장 기록 보기','plain')}

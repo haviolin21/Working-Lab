@@ -37,7 +37,7 @@ function phase(i,k,pair={}){
  const {draft,saved}=pair,s=draft||saved
  if(!s||!(saved||s.step||started[i](s,k)))return {level:0,label:''}
  const complete=s.step===(i?3:4),locked=!!saved&&same(s,saved)
- return {level:complete?2:1,touched:pair.touched||0,step:s.step,locked,label:complete?(locked?'저장 완료':'작성 완료'):(locked?'진행 저장':'진행 중')}
+ return {level:complete?2:1,touched:pair.touched||0,step:s.step,locked,label:complete?(locked?'저장 완료':'미저장'):(locked?'진행 저장':'진행 중')}
 }
 export function pendingIdeas(k,ideas){
  return methodKeys.filter(m=>{
@@ -58,12 +58,13 @@ export function projectState(k,controllers=[],preferred){
  })
  if(list[0].level===2)list[1].url+='/'+list[0].method
  const done=list.filter(v=>v.level===2).length
- const savedCount=list.filter(v=>v.level===2&&v.locked).length
+ const unsavedResults=list.filter(v=>v.level===2&&!v.locked)
+ const savedCount=done-unsavedResults.length
  const last=list.findLastIndex(v=>v.level>0)
  const unfinished=list.filter(v=>v.level===1).sort((a,b)=>b.touched-a.touched||b.index-a.index)
  const next=unfinished[0]||list.slice(last+1).find(v=>!v.level)||list.find(v=>!v.level)
  const touched=unfinished[0]?.touched??Math.max(0,...list.map(v=>v.touched||0))
- return {k,list,done,savedCount,next,last,touched}
+ return {k,list,done,savedCount,unsavedResults,next,last,touched}
 }
 export function selectedProject(controllers,requested,preferred={}){
  if(storyKeys.includes(requested))return projectState(requested,controllers,preferred[requested])
@@ -75,7 +76,7 @@ function steps({k,list},ui,current){
  const {icon,link}=ui
  return `<ol class="ws-list">${list.map((v,i)=>{
   const content=`<span class="ws-num">${v.level===2?icon('tick',17):i+1}</span><span><b>${v.name}</b><span>${v.question}</span></span>
-  <small>${current===v.id?'현재':v.label||v.product}</small>`
+  <small${v.level===2&&!v.locked?' class="ws-unsaved"':''}>${current===v.id?'현재':v.label||v.product}</small>`
   return `<li class="ws-level-${v.level}">${current===v.id?`<div class="ws-link" aria-current="step">${content}</div>`:link(v.url,content,'ws-link')}</li>`
  }).join('')}</ol>`
 }
@@ -83,14 +84,16 @@ export function workshop(ui,compact=false){
  const {act,link,icon}=ui
  const state=ui.project?.()||projectState('startup')
  const {k,done,savedCount,next}=state
+ const pending=state.unsavedResults[0]
  const label=next?.level===1?next.name+' 이어서 하기':next?next.name+' 시작하기':'회고 노트 보기'
  return `<section class="ws${compact?' ws-compact':''}" aria-label="한 사례로 프로젝트 실습하기">
- <div class="ws-heading"><h2>아이디어부터 회고까지</h2><span>프로젝트 실습 · ${done}/6 완료</span></div>
+ <div class="ws-heading"><h2>아이디어부터 회고까지</h2><span>프로젝트 실습 · ${done}/6 ${pending?'작성':'완료'}</span></div>
  ${compact?'':'<p>하나의 사례를 골라 여섯 단계로 이어가세요. 궁금한 단계만 예시로 시작해도 좋아요.</p>'}
  <div class="ws-tabs" role="group" aria-label="프로젝트 사례 선택">${storyKeys.map(key=>act('project:'+key,stories[key].title,'ws-tab','aria-pressed="'+(key===k)+'"')).join('')}</div>
  ${steps(state,ui)}
  <div class="ws-actions">${link((next||state.list[5]).url,icon(next?'play':'notebook',17)+label,compact?'plain ws-start':'btn ws-start')}
- <span>${done>savedCount?'작성한 결과 중 '+(done-savedCount)+'개는 아직 저장하지 않았어요.':savedCount?'저장한 결과 '+savedCount+'개를 성장 기록에서 볼 수 있어요.':'기본 사례 진도와 별도로 기록해요.'}</span></div>
+ ${pending?`<span>저장 ${savedCount}/6 · 새로고침하면 미저장 내용은 사라져요.</span>${link(pending.url,'미저장 '+pending.product+' 열기','plain ws-recover')}`:
+ `<span>${savedCount?'저장한 결과 '+savedCount+'개를 성장 기록에서 볼 수 있어요.':'기본 사례 진도와 별도로 기록해요.'}</span>`}</div>
  </section>`
 }
 export function outline(state,i,ui){

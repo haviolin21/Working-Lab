@@ -16,14 +16,14 @@ import {storageKey as priorityKey, freshPriority, fromMemo, briefing, restorePri
 import {decision as retroSource, freshRetro, facts, restoreRetro, reportText, retroKey} from '../dist/retro.mjs'
 
 let run=0
-async function lab(seed=[],initialRoute='discovery'){
+async function lab(seed=[],initialRoute='discovery',locks){
  const handlers={},listen=(name,cb)=>handlers[name]=cb
  const main={querySelector(){return null},classList:{toggle(){}},focus(){}}
  const modal={showModal(){this.open=true},close(){this.open=false},querySelector(){return null}}
  const err={textContent:'',scrollIntoView(){}},store=new Map(seed),toasts={classList:{add(){},remove(){}}}
  const nodes={main,dialog:modal,'#actionError':err,'#workError':err,'#error':err,'#coaching details':{},'#advice':{},'[name=action]':{focus(){}},'#findTerm':{},'#topicResult':{},'#header':{},'.idea-error':err,'#toast':toasts}
  globalThis.document={querySelector:q=>nodes[q]||null,addEventListener:listen}
- globalThis.window={addEventListener:listen,scrollTo(){},scrollY:0}
+ globalThis.window={addEventListener:listen,scrollTo(){},scrollY:0,navigator:{locks}}
  globalThis.location=new URL('https://example.test/#'+initialRoute)
  globalThis.localStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}
  const view=()=>(modal.open?modal:main).innerHTML
@@ -2505,4 +2505,311 @@ test('WL-18 · 새로고침 후 가려진 답과 검수 위치를 복구하며 �
    assert.deepEqual(seen,['below','above','flag'].includes(mode)?[align,align]:[align],mode)
   }
  }finally{[globalThis.window,globalThis.document]=before}
+})
+
+test('WL-19 · 숨김 목록은 필터를 바꿔도 같은 업무 번호를 쓰며 회고한 날과 예정일을 구분한다',async()=>{
+ const open={...workFixture('open'),due:'2000-12-01'}
+ const done={...workFixture('done','가상의 회고'),due:'2000-12-02',reflected:'2000-12-04'}
+ const a=await lab(recordSeed(open,{...workFixture('virtual'),source:'sample'},done))
+ const all=a.follow('records')
+ assert.match(all,/내 업무 기록 2.*다시 볼 날짜 2000. 12. 01/s)
+ assert.match(all,/내 업무 기록 1.*회고한 날 2000. 12. 04/s)
+ assert.doesNotMatch(all,/배송 안내 open|배송 안내 done|가상의 회고|다시 볼 날짜 2000. 12. 02/)
+ assert.match(a.click('tab:done'),/내 업무 기록 1/)
+ assert.match(a.click('tab:due'),/내 업무 기록 2/)
+ a.follow('records/open')
+ a.write('field','result','회고를 저장한 뒤 날짜를 확인해요.')
+ const saved=a.click('edit')
+ assert.match(saved,/href="#records\/open" class="panel entry" data-recent-save/)
+ assert.match(saved,/방금 저장한 기록/)
+ assert.doesNotMatch(saved,/회고를 저장한 뒤 날짜를 확인해요|다시 볼 날짜 2000. 12. 01/)
+ assert.doesNotMatch(a.click('tab:done'),/방금 저장한 기록/)
+})
+test('WL-20 · 충돌한 날짜와 질문만 비교하고 원본과 사본의 날짜를 독립적으로 유지한다',async()=>{
+ const item={...workFixture('morning'),due:'2026-12-14'}
+ const a=await lab(recordSeed(item))
+ a.follow('records/morning')
+ a.write('field','learn','같은 시간대인가요?')
+ const latest={...item,due:'2026-12-18',learn:'<다른 질문>'}
+ a.store.set(recordKey,JSON.stringify({records:[latest]}))
+ const conflict=a.click('edit')
+ assert.match(conflict,/내용이 다른 항목 2개/)
+ assert.match(conflict,/다시 볼 날짜.*최근 저장본.*2026-12-18.*이 탭.*2026-12-14/s)
+ assert.match(conflict,/&lt;다른 질문&gt;.*같은 시간대인가요/s)
+ assert.doesNotMatch(conflict,/문의 열 건 읽기|<다른 질문>/)
+ assert.deepEqual(storedRecords(a),[latest])
+ a.click('saveCopy')
+ const [copy,original]=storedRecords(a)
+ assert.equal(copy.due,item.due)
+ assert.equal(copy.learn,'같은 시간대인가요?')
+ assert.deepEqual(original,latest)
+})
+test('WL-20 · 삭제 실패 후 확인창을 닫고 인라인 오류와 수정본을 유지하며 재시도는 한 번만 반영한다',async()=>{
+ const original=workFixture('keep')
+ const a=await lab(recordSeed(original))
+ a.follow('records/keep')
+ a.write('field','result','같은 요일을 비교했습니다.')
+ const data=localStorage.setItem
+ localStorage.setItem=()=>{throw Error('no space')}
+ try{
+  a.click('edit')
+  assert.match(a.err.textContent,/저장하지 못했어요.*새로고침하지/)
+  a.click('delete');a.click('close')
+  assert.deepEqual(storedRecords(a),[original])
+  a.click('delete')
+  assert.match(a.click('deleteYes'),/변경 사항 저장/)
+  assert.match(a.err.textContent,/삭제하지 못했어요/)
+  assert.deepEqual(storedRecords(a),[original])
+ }finally{localStorage.setItem=data}
+ a.click('edit')
+ assert.equal(storedRecords(a).length,1)
+ assert.equal(storedRecords(a)[0].result,'같은 요일을 비교했습니다.')
+})
+test('WL-20 · 저장 대기 중에 추가한 글은 이전 쓰기의 완료 처리에서 사라지지 않는다',async()=>{
+ const pending=[]
+ const a=await lab(recordSeed(workFixture('delay')),'records/delay',{request:(_,commit)=>new Promise(resolve=>pending.push(()=>resolve(commit())))})
+ a.write('field','result','처음 작성한 결과')
+ a.click('edit')
+ a.write('field','result','저장 직후 덧붙인 결과')
+ pending.shift()()
+ assert.equal(storedRecords(a)[0].result,'처음 작성한 결과')
+ assert.equal(location.hash,'#records/delay')
+ a.follow('records')
+ assert.match(a.follow('records/delay'),/저장 직후 덧붙인 결과/)
+ a.click('edit');pending.shift()()
+ assert.equal(storedRecords(a)[0].result,'저장 직후 덧붙인 결과')
+ assert.equal(storedRecords(a).length,1)
+})
+test('WL-21 · 보관 기간 실패 안내와 다른 탭에서 바뀐 삭제 대상은 화면에 남는다',async()=>{
+ const a=await lab(recordSeed(workFixture('old')))
+ a.follow('data')
+ const write=localStorage.setItem
+ localStorage.setItem=()=>{throw Error('quota')}
+ try{
+  a.click('period:30')
+  assert.match(a.click('confirmData'),/보관 기간을 변경하지 못했어요.*현재 직접 삭제할 때까지/s)
+ }finally{localStorage.setItem=write}
+ a.click('period:30')
+ const view=a.click('confirmData')
+ assert.match(view,/현재 30일/)
+ assert.doesNotMatch(view,/변경하지 못했어요/)
+ a.click('clearData:mine')
+ const latest=[workFixture('old','이후 저장한 내용')]
+ a.store.set(recordKey,JSON.stringify({records:latest}))
+ assert.match(a.click('confirmData'),/다른 탭에서 내용이 바뀌어 작업을 중단/)
+ assert.deepEqual(storedRecords(a),latest)
+})
+test('WL-22 · 오답이 있으면 복습으로 이동하고 완료 뒤에는 첫 응답을 유지한다',async()=>{
+ const seed={type:'case',id:'quiz',title:'쿠폰 연습',conversion:1,date:'2026-12-03'}
+ const a=await lab(recordSeed(seed))
+ assert.match(a.follow('records'),/복습할 문제 1개 보기/)
+ a.click('jumpReview')
+ a.click('drill:lesson:conversion');a.click('retryPick:conversion:1')
+ assert.doesNotMatch(a.view(),/복습 완료 저장/)
+ a.click('retryPick:conversion:0');a.click('reviewed:conversion')
+ assert.doesNotMatch(a.view(),/복습할 문제|data-do="drill:lesson:conversion"/)
+ assert.match(a.view(),/이 문제만 다시 풀기/)
+ assert.match(a.view(),/구매전환율 · 5명/)
+ assert.match(a.view(),/응답한 항목 확인 완료/)
+ assert.equal(storedRecords(a)[0].conversion,1)
+ assert.ok(storedRecords(a)[0].revisited.conversion)
+})
+
+test('WL-23 · 실험·회의·검수와 보고서 3편의 목록, 상세, 복사문에서 제안은 같고 작성한 근거는 섞이지 않는다',async()=>{
+ const {examples,start,minutesText,choices,meetingKey}=await import('../dist/meeting.mjs')
+ const {brief,options,experimentKey}=await import('../dist/experiment.mjs')
+ const {report,options:picks,newInspection,inspectionKey}=await import('../dist/inspection.mjs')
+ const {asText,reports,storageKey}=await import('../dist/reports.mjs')
+ const ab={...examples[0],reason:'확인문구 실험 근거',hypothesis:'확인문구 가설'}
+ const mt={...start(ab,0),step:5,opening:0,answers:[1,0,2],plan:1,owner:2,date:1,memo:'확인문구 회의'}
+ const iq={...newInspection(),step:5,first:0,product:2,answers:[1,0,2],quality:1,mask:3,final:0,check:0,reason:'확인문구 검수'}
+ const cases=[
+  [experimentKey,'experiment/saved',{item:ab,previous:null},options.action[ab.action],ab.reason,brief(ab)],
+  [meetingKey,'meeting/saved',mt,choices[mt.plan],mt.memo,minutesText(mt)],
+  [inspectionKey,'inspection/report',iq,picks[iq.final],iq.reason,report(iq)]]
+ for(const [i,r] of reports.entries()){
+  const s={index:3,choice:i,note:'확인문구 '+r.id,edits:['','',''],picks:r.sections.map(x=>x.issue),applied:[true,true,true]}
+  cases.push([storageKey+':'+r.id,'reports/'+r.id+'/saved',s,r.actions[i],s.note,asText(r,s)])
+ }
+ const data=cases.map(([key,url,final])=>[key,JSON.stringify({draft:null,final})])
+ const app=await lab(data,'records'),list=app.view()
+ assert.ok(!list.includes('확인문구'))
+ for(const [key,url,,choice,note,copy] of cases){
+  const html=app.follow(url)
+  const flags=[list.includes('#'+url),list.includes(choice),html.includes(choice),html.includes(note),copy.includes(choice),copy.includes(note),cases.every(c=>c[0]===key||!copy.includes(c[4]))]
+  assert.ok(flags.every(Boolean),url+' 목록·상세·복사문 확인 '+flags.join(' '))
+ }
+ assert.deepEqual([...app.store],data)
+})
+
+for(const k of storyKeys)test('프로젝트 · '+stories[k].title+' 실행 계획의 기간과 방향, 선택을 별도 성장 자료와 구분한다',async()=>{
+ const {follow,click,write,store}=await lab()
+ assert.doesNotMatch(follow('growth/'+k),/실행 계획 · /)
+ follow('goals/'+k)
+ write('goal','objective','<내가 정한 목표>')
+ const g=goals[k],target=baseline(k)+g.direction*(g.change+1)
+ for(const id of ['goal:next','goal:metric:'+g.choice,'goal:next','goal:weeks:8','goal:delta:'+g.direction,'goal:next'])click(id)
+ follow('strategy/'+k)
+ for(const id of ['strategy:path:0','strategy:next','strategy:next','strategy:next','strategy:next','strategy:first:0','strategy:decide:2','strategy:next'])click(id)
+ const page=follow('growth/'+k),context=page.split('class="ws-context">')[1].split('<details>')[0]
+ assert.match(context,/실행 계획 · 8주 차 목표/)
+ assert.ok(context.includes(subjectsByCase[k].metric+' '+baseline(k)+'% → '+target+'% '+(g.direction===1?'이상':'이하')))
+ assert.ok(context.includes(briefs[k].quality+' '+briefs[k].drop+'% (기준 '+briefs[k].prior+'% 이상)'))
+ assert.match(context,/확대 보류/)
+ assert.ok(context.includes(({startup:'러너',lesson:'총액',review:'다시 묻지'})[k]))
+ assert.doesNotMatch(context,/내가 정한 목표/)
+ assert.match(page,/&lt;내가 정한 목표&gt;/)
+ assert.match(page,/별개로 .*각각 4주/)
+ assert.equal(store.size,0)
+})
+
+for(const k of storyKeys)test('회고 · '+stories[k].title+' 두 성장 실험과 결정서 세 안의 기준 인원과 목표를 분리한다',async()=>{
+ for(const trial of [0,1])for(const pick of [0,1,2]){
+  const source={...retroSource(k),trial,pick,mine:true}
+  const s=freshRetro(k,source),f=facts(k,s),base=growthResult(k,{trial})
+  const a=await lab([[retroKey(k),JSON.stringify(s)]],'retro/'+k)
+  const page=a.view()
+  assert.ok(page.includes('성장 실험 ‘'+base.name+'’'))
+  assert.ok(page.includes('이번에는 '+f.p.goal+'명 더'))
+  assert.ok(page.includes('지난 4주<strong>'+base.people+'명'))
+  assert.ok(page.includes('이번 목표<strong>'+(base.people+f.p.goal)+'명'))
+  assert.doesNotMatch(page,/프로젝트 저장 현황|회고로 돌아가기/)
+ }
+})
+
+test('프로젝트 · 목표 저장을 건너뛰고 회고를 먼저 저장해도 누락된 두 결과로 돌아가며 원본을 지킨다',async()=>{
+ const k='review',a=await lab(),{follow,click,store,write}=a
+ const run=(...ids)=>ids.forEach(click)
+ follow('discovery/review/data')
+ run('idea:scene:1','idea:next','idea:claim:'+subjectsByCase[k].dataFact,'idea:next','idea:example','idea:next','idea:pick:0','idea:next','idea:save')
+ follow('goals/review/data')
+ write('goal','objective','다시 묻지 않고 결정하기')
+ run('goal:next','goal:metric:'+goals[k].choice,'goal:next','goal:weeks:8','goal:next')
+ follow('strategy/review')
+ run('strategy:path:0','strategy:next','strategy:next','strategy:next','strategy:next','strategy:first:0','strategy:decide:2','strategy:next','strategy:save')
+ follow('growth/review')
+ const c=growthCases[k]
+ run('grow:pick:'+c.focus,'grow:next','grow:focus:'+c.omtm,'grow:star:'+c.north,'grow:next','grow:trial:0','grow:decide:0','grow:next')
+ write('grow','action','배송사 한 곳에서 문자 첫 줄의 링크를 비교해요.')
+ click('grow:save')
+ follow('priority/review')
+ run('pr:first:0','pr:next','pr:next','pr:pick:0','pr:next','pr:save')
+ assert.match(follow('retro/review'),/306명[\s\S]*331명/)
+ run('rt:guess:1','rt:next','rt:next','rt:week:2','rt:evidence:0','rt:next','rt:choice:1')
+ write('retro','note','14시 50분에 교대 목록을 확인해 주세요.')
+ assert.match(click('rt:next'),/6\/6 작성 · 4\/6 저장/)
+ assert.match(click('rt:save'),/6\/6 작성 · 5\/6 저장/)
+ const check=click('rt:check')
+ assert.match(check,/다음 주 결과도 남기려면 회고를 다시 저장/)
+ assert.match(check,/6\/6 작성 · 4\/6 저장/)
+ assert.match(check,/미저장 · 목표 카드, 회고 노트/)
+ assert.match(check,/data-do="rt:save"[^>]*>다음 주 결과까지 저장/)
+ assert.match(check.split('class="rt-after"')[1],/다음 주 결과도 남기려면/)
+ assert.equal(JSON.parse(store.get(retroKey(k))).checked,false)
+ const note=click('rt:save')
+ assert.match(note,/미저장 · 목표 카드/)
+ assert.match(note.split('class="dock-options"')[1],/미저장 목표 카드 열기/)
+ assert.doesNotMatch(note,/다음 주 결과도 남기려면/)
+ assert.match(note,/#goals\/review\/data[^>]*>목표 카드 열기/)
+ assert.match(note,/6\/6 작성 · 5\/6 저장/)
+ assert.equal(store.has(goalKey(k)),false)
+ const home=follow('home')
+ assert.match(home,/6\/6 작성 · 5\/6 저장/)
+ assert.match(home,/미저장 목표 카드 열기/)
+ assert.doesNotMatch(home,/6단계 완료|다시 묻지 않고 결정하기|교대 목록/)
+ assert.doesNotMatch(click('project:lesson').split('한 사례로 프로젝트 실습하기')[1],/미저장 목표 카드/)
+ const old=new Map(store)
+ assert.match(follow('goals/review/data'),/다시 묻지 않고 결정하기/)
+ const restored=click('goal:save')
+ assert.match(restored.split('class="dock-options"')[1],/#retro\/review[^>]*>회고로 돌아가기/)
+ assert.match(restored,/#strategy\/review[^>]*>실행 계획 세우기/)
+ for(const [key,v] of old)assert.equal(store.get(key),v)
+ assert.match(follow('retro/review'),/여섯 결과를 모두 저장/)
+ const b=await lab(store,'home')
+ assert.match(b.view(),/6단계 완료/)
+ assert.doesNotMatch(b.view(),/미저장 목표 카드/)
+ assert.match(b.follow('retro/review'),/14시 50분에 교대 목록/)
+ assert.match(b.view(),/6\/6 작성 · 6\/6 저장/)
+ assert.match(b.follow('goals/review/data'),/8주 차에는/)
+ assert.deepEqual(b.store,store)
+ const reopened=await lab(old,'home')
+ assert.match(reopened.view(),/이 브라우저에 저장된 목표 설정 결과가 없어요/)
+ assert.doesNotMatch(reopened.view(),/아직 해보지 않은 단계|미저장 목표 카드 열기/)
+ assert.match(reopened.follow('retro/review'),/5\/6 작성 · 5\/6 저장/)
+ assert.deepEqual(reopened.store,old)
+})
+
+test('WL-29 · 저장한 쿠폰에서 세 번의 판단을 시간순으로 읽고 건너뛴 중간 선택은 만들지 않는다',async()=>{
+ for(const review of [true,false]){
+  const a=await lab([],'try')
+  a.click('quick:pick:0')
+  a.follow('try/visitors');a.click('quick:conversion:0')
+  a.follow('try/mix');a.click('quick:mixCheck:0')
+  a.follow('try/summary')
+  if(review)a.click('quick:review:1')
+  a.click('quick:continue')
+  for(const step of 'pick:unit:1 advance pick:test:1 advance advance pick:exp:2 advance pick:outcome:1 advance pick:final:2 pick:ground:0 advance pick:transfer:0 advance lab:choice:0 advance lab:reason:2 lab:probe:1 advance lab:revise:2 advance logCase'.split(' '))a.click(step)
+  const [r]=storedRecords(a)
+  const b=await lab(a.store,'records/'+r.id)
+  const section=b.view().split('쿠폰 체험부터 기초 연습까지')[1]
+  assert.ok(section)
+  assert.doesNotMatch(section,/처음 생각과 비교하기/)
+  assert.match(section,/1분 체험에서 고른 답.*같은 쿠폰을 또 줘요.*기초 연습에서 내린 판단.*조금 더 알아보고 결정해요/s)
+  if(review)assert.match(section,/같은 쿠폰을 또 줘요.*3분 실습에서 다시 고른 답.*쿠폰 조건을 바꿔 봐요.*기초 연습/s)
+  else assert.doesNotMatch(section,/3분 실습에서 다시 고른 답/)
+  assert.deepEqual(b.store,a.store)
+ }
+})
+function integratedMeeting(a){
+ a.follow('experiment')
+ for(const cmd of 'problem:0 evidence:0 next audience:1 split:0 metric:0 next next risk:0 next action:2'.split(' '))a.click('ab:'+cmd)
+ a.write('abField','reason','개인 실험 메모')
+ a.click('ab:next')
+ assert.match(a.view(),/결정서 먼저 저장.*이 결정서로 회의하기/s)
+ for(const cmd of 'bring:current opening:0 next answer:1 save next answer:0 next answer:2 next plan:4 owner:2 date:0'.split(' '))a.click('mt:'+cmd)
+ a.write('mtField','memo','개인 회의 메모')
+ a.click('mt:next')
+}
+test('WL-30 · 회의와 실험, 상품 검수의 미저장 결과가 각각 남고 목록에는 이유가 보이지 않는다',async()=>{
+ const a=await lab()
+ integratedMeeting(a)
+ assert.match(a.follow('home'),/미저장 회의록 열기/)
+ assert.match(a.follow('roadmap'),/미저장 회의록 열기/)
+ a.follow('inspection')
+ for(const cmd of 'first:0 next sample:1 next sample:0 next sample:2 next quality:1 next flag:0 flag:1 next final:1 check:0'.split(' '))a.click('iq:'+cmd)
+ a.write('iqNote','','개인 검수 메모')
+ a.click('iq:next')
+ const list=a.follow('records')
+ for(const name of ['결정서','회의록','검수 결정서'])assert.ok(list.includes('미저장 '+name+' 열기'))
+ assert.doesNotMatch(list,/개인 (실험|회의|검수) 메모/)
+ assert.equal(a.store.size,1)
+ a.follow('inspection');a.click('iq:save')
+ assert.doesNotMatch(a.follow('records'),/미저장 검수 결정서/)
+ a.follow('meeting');a.click('mt:finish')
+ assert.match(a.follow('home'),/미저장 결정서 열기/)
+ assert.doesNotMatch(a.follow('records'),/미저장 회의록/)
+ assert.doesNotMatch(JSON.stringify([...a.store]),/개인 실험 메모/)
+ const b=await lab(a.store,'meeting/saved')
+ assert.match(b.view(),/개인 회의 메모/)
+ assert.doesNotMatch(b.view(),/같은 조건의 실험 결정서 보기/)
+ assert.doesNotMatch(b.follow('records'),/미저장 결정서 열기/)
+})
+test('WL-31 · 회의 옆에서 실험을 저장하고 두 결과를 다시 열며 조건이 달라지면 잘못된 링크를 숨긴다',async()=>{
+ const a=await lab()
+ integratedMeeting(a)
+ assert.match(a.view(),/href="#experiment"[^>]*>같은 조건의 실험 결정서 보기/)
+ a.follow('experiment')
+ assert.match(a.click('ab:finish:transfer'),/결정서 저장됨.*이 결정서로 회의하기/s)
+ assert.match(a.click('mt:bring:current'),/개인 회의 메모/)
+ a.click('mt:finish')
+ assert.doesNotMatch(a.follow('records'),/미저장 (결정서|회의록) 열기/)
+ const b=await lab(a.store,'meeting/saved')
+ assert.match(b.view(),/href="#experiment\/saved"[^>]*>같은 조건의 실험 결정서 보기/)
+ assert.doesNotMatch(b.view(),/개인 실험 메모/)
+ assert.match(b.follow('experiment/saved'),/개인 실험 메모/)
+ b.follow('experiment');b.click('ab:back');b.click('ab:action:1');b.click('ab:next')
+ assert.match(b.click('ab:finish:transfer'),/교체할까요/)
+ assert.deepEqual(b.store,a.store)
+ b.click('ab:replace:transfer')
+ assert.doesNotMatch(b.follow('meeting/saved'),/같은 조건의 실험 결정서 보기/)
 })

@@ -1,4 +1,4 @@
-import {revisitChoice,reviewRecord,updateFinal} from './decision-review.mjs'
+import {pendingResult,revisitChoice,reviewRecord,updateFinal} from './decision-review.mjs'
 import {progressFor} from './progress.mjs'
 import {options,targets,detectable,limits,initial,ready,restoreExperiment,experimentKey,brief,stepNames,experimentReview} from './experiment.mjs'
 import {experimentView} from './experiment-view.mjs'
@@ -64,10 +64,11 @@ export function experimentPractice({ui,render,notify,modal,popup,confirmBox}){
   {target:targets,mde:detectable,weeks:[0,1,2,4]},
   {risk:[0,1],limit:limits},{action:[0,1,2]}
  ]
- function commit(){
+ function commit(transfer=false){
   const copy=structuredClone(working),end=copy.item.step===5
   if(!persist(end?null:copy,end?copy:final))return
   render(false);notify(end?'성장 기록에 실험 결정서를 저장했어요.':'실험 초안을 저장했어요.')
+  if(transfer)document.querySelector('[data-do="mt:bring:current"]')?.focus?.({preventScroll:true})
  }
  async function copy(){
   const text=brief(archive?final.item:working.item)
@@ -96,10 +97,10 @@ export function experimentPractice({ui,render,notify,modal,popup,confirmBox}){
   if(key==='save'&&s.step<5)return commit()
   if(key==='finish'&&s.step===5){
    if(saved())return
-   if(final)return confirmBox('기존 결정서를 교체할까요?','저장한 회원가입 실험 결정서 한 장을 현재 결정서로 바꿔요.','ab:replace','교체하기')
-   return commit()
+   if(final)return confirmBox('기존 결정서를 교체할까요?','저장한 회원가입 실험 결정서 한 장을 현재 결정서로 바꿔요.',arg==='transfer'?'ab:replace:transfer':'ab:replace','교체하기')
+   return commit(arg==='transfer')
   }
-  if(key==='replace'&&s.step===5){modal.close();return commit()}
+  if(key==='replace'&&s.step===5){modal.close();return commit(arg==='transfer')}
   if(key==='reset')return confirmBox('처음부터 다시 시작할까요?','현재 설계와 저장한 실험 진도를 삭제해요. 저장한 결정서는 유지해요.','ab:restart','새로 시작')
   if(key==='restart'){
    modal.close()
@@ -149,7 +150,8 @@ export function experimentPractice({ui,render,notify,modal,popup,confirmBox}){
  }
  function resume(){
   const s=working.item
-  if(s.step>=5||same(working,fresh()))return null
+  if(same(working,fresh()))return null
+  if(s.step===5)return saved()?null:pendingResult('experiment','가설 수립과 실험 설계','결정서',progress.time(experimentKey))
   return {url:'experiment',name:'가설 수립과 실험 설계',stage:stepNames[s.step],action:'실험 설계 이어가기',saved:saved(),touched:progress.time(experimentKey)}
  }
  return {decision,page,resume,returnToAnswer,click,input,records,reviewDraft,status,hasNotes:()=>!!(draft||final)}

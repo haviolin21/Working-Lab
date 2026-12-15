@@ -176,3 +176,13 @@
  .modalbody:has(.ws-list){padding:15px}
  .ws-match-link{font-size:.865rem}
 }
+
+/* Project recap and recovery links */
+.ws-level-2 small.ws-unsaved{color:#7b4817;background:#fff0d6}
+.ws-context{margin:14px 0;padding:14px 16px;color:var(--deep);border-radius:14px;background:var(--light);line-height:1.55;overflow-wrap:anywhere}
+.idea-panel .ws-context p{margin:5px 0 0;color:inherit;font-size:1rem}
+.ws-context details{margin-top:6px}
+.ws-context summary,.ws-recover{min-height:44px;padding-block:10px;color:var(--deep);font-weight:650}
+.ws-context details[open] b{display:block;margin-top:7px}
+.ws-recover{white-space:normal;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:4px}
+.rt-page .result-dock .save-line{min-height:44px}

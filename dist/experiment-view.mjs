@@ -1,4 +1,4 @@
-import {reviewPanel} from './decision-review.mjs'
+import {reviewPanel,transferSaveLabel} from './decision-review.mjs'
 import {firstSteps} from './first-steps.mjs'
 import {experimentCase,stepNames,options,targets,detectable,limits,pp,percent,fmt,ready,schedule,outcome,pText,explanation,experimentReview} from './experiment.mjs'
 
@@ -180,8 +180,8 @@ function decision(s,{esc,btn,link,act},prior,saved,archive){
  ${archive?'':'<p class="ab-sub">비교를 시작하면 이 결정서를 유지한 채 대상을 고르는 단계로 돌아가요. 새 결정을 내리면 두 설계를 나란히 볼 수 있어요.</p>'}
  </article>${comparison(x,s,prior)}
  <section class="ab-pane ab-focus"><div class="ab-kicker">다음 연습 · 실무 회의와 설득</div><h2>이 결정을 팀에 어떻게 설명할까요?</h2>
- <p>실험 수치와 내 결정을 회의 자료로 가져가요. 동료 세 명의 질문에 답하고 적용 범위를 정해 보세요.</p>
- <div class="actions">${act('mt:bring:'+(archive?'saved':'current'),'이 결정서로 회의하기')}</div></section>`
+ <p>회의에는 실험 수치와 선택한 제안만 가져가요. 직접 쓴 예상과 이유를 남기려면 회의록과 별도로 결정서를 저장하세요.</p>
+ <div class="actions">${archive?'':btn('finish:transfer',transferSaveLabel(saved),'btn white',saved?'disabled':'')}${act('mt:bring:'+(archive?'saved':'current'),'이 결정서로 회의하기')}</div></section>`
 }
 export function experimentView(s,ui,prior,saved,archive){
  const t=tools(ui,s),{btn,link,icon}=t,end=s.step===5

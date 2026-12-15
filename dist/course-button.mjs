@@ -18,10 +18,13 @@ export function projectHeader(ui,k,i,tabs){
 export function saveText(clean,previous){
  return clean?'이 브라우저에 저장됨':previous?'수정 중 · 이 탭에서만 유지':'저장 전 · 이 탭에서만 유지'
 }
-export function resultDock(ui,code,saveLabel,clean,previous,next,back='이전'){
+export function resultDock(ui,code,saveLabel,clean,previous,next,returnCase){
  const {act,icon}=ui
+ const backToRetro=clean&&returnCase&&ui.project?.(returnCase)?.done===6
+ const primary=backToRetro?ui.link('retro/'+returnCase,'회고로 돌아가기'):next
  return `<div class="idea-bar result-dock">
  <div class="save-line"><span data-save-state data-previous="${!!previous}" role="status">${saveText(clean,previous)}</span>
  ${next?act(code+':save',icon('notebook',16)+saveLabel,'plain',code==='idea'?'data-save-idea':''):''}</div>
- <div class="dock-options">${act(code+':prev',back,'btn white')}${next||act(code+':save',saveLabel)}</div></div>`
+ <div class="dock-options">${act(code+':prev','이전','btn white')}${primary||act(code+':save',saveLabel)}</div></div>
+ ${backToRetro?`<div class="idea-storage">${next}</div>`:''}`
 }

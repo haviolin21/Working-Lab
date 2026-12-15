@@ -68,3 +68,21 @@ export function trail(records,ui){
  <div class="pills">${openLink(r,ui)}${r.learn||r.takeQuestion||r.question?act('reuse:'+esc(r.id),'이 질문을 다음 업무에 쓰기','plain'):''}</div></details>`).join('')}</div>`:''}
  ${link('check','새 업무 점검하기','plain')}</section>`
 }
+
+// Only compare fields that can be edited here. Never show raw record metadata.
+export function recordDifferences(latest,draft,{esc}){
+ const fields=[['due','다시 볼 날짜'],['change','판단'],['result','실행 결과와 회고'],['learn','다음에도 써 볼 질문'],
+  ['title','결정할 일'],['reason','처음 생각과 이유'],['action','다음에 해 볼 일'],
+  ['basis','확인할 근거'],['evidence','더 확인할 근거'],['after','판단한 근거']]
+ const value=(r,key)=>{
+  if(key==='change')return changeLabels[r.change]||'선택 안 함'
+  const text=typeof r[key]==='string'?r[key]:''
+  return text|| (key==='due'?'날짜 미정':'입력 안 함')
+ }
+ const diff=fields.map(([key,label])=>[label,value(latest,key),value(draft,key)])
+  .filter(([,saved,mine])=>saved!==mine)
+ if(!diff.length)return '<p>화면에서 수정할 수 있는 항목은 같아요. 최근 저장본을 열어 다른 변경 사항을 확인해 주세요.</p>'
+ return `<section class="record-diff"><h3>내용이 다른 항목 ${diff.length}개</h3>
+ ${diff.map(([label,saved,mine])=>`<div><h4>${label}</h4><dl><dt>최근 저장본</dt><dd>${esc(saved)}</dd>
+ <dt>이 탭</dt><dd>${esc(mine)}</dd></dl></div>`).join('')}</section>`
+}

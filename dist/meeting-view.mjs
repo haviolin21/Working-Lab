@@ -7,7 +7,7 @@ export function meetingTile(ui,mode='home'){
  return ui.link('meeting',`<span class="rp-tile-art">${art}</span><span class="rp-tile-body"><small>실무 회의와 설득 · 응용 · 약 7분</small><strong>가입 화면을 바꾸자는 제안, 팀의 걱정에 어떻게 답할까요?</strong>
  ${mode==='catalog'?'<span>사업·데이터·고객경험 담당자의 질문에 답하고 적용 범위와 다음 행동을 정해요.</span><small>이해관계자 · 대안 비교 · 의사결정 기록</small>':''}</span><span class="rp-start">${ui.icon('notebook',18)}${ui.meetingStatus?.()||'회의 시작하기'}</span>`,'rp-tile mt-tile rp-'+mode)
 }
-export function meetingView(m,ui,{saved=false,archive=false,hasExperiment=false}={}){
+export function meetingView(m,ui,{saved=false,archive=false,hasExperiment=false,decisionUrl=''}={}){
  const {act,link,esc,icon}=ui
  const d=details(m),{x,signal,answer,impact,traffic,watch,scope,stats}=d,s=m.data
  const review=m.plan>=0?meetingReview(m,d):null
@@ -76,6 +76,7 @@ export function meetingView(m,ui,{saved=false,archive=false,hasExperiment=false}
   <h1>가입 절차 개편 회의록</h1><div class="mt-summary"><span>첫 제안<b>${proposals[m.opening]}</b></span>${icon('arrow',18)}<span>내 최종 제안<b>${choices[m.plan]}</b></span></div>
   ${reviewPanel(review,{esc,btn,link},archive?null:{kind:'mt',label:'회의록',value:m.memo,saved})}
   <dl class="ab-list mt-minutes">${minutes(archive?m:{...m,memo:''}).slice(2).map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+  ${m.source===3?`<p class="ab-sub">회의록에는 실험에서 직접 쓴 예상과 이유가 포함되지 않아요. ${decisionUrl?link(decisionUrl,'같은 조건의 실험 결정서 보기','plain'):''}</p>`:''}
   ${m.answers.some((a,i)=>a!==answer[i].right)?'<details class="ab-more"><summary>다시 살펴볼 답변</summary><div><p>선택한 답을 기준으로 설명해요. 직접 쓴 문장은 평가하지 않아요.</p>'+answer.map((q,i)=>m.answers[i]===q.right?'':'<section class="mt-retry"><b>'+q.role+'</b><p>내가 고른 답 · '+esc(q.replies[m.answers[i]])+'</p><p>'+esc(q.why[m.answers[i]])+'</p><p><b>답변 예시</b> '+esc(q.model)+'</p></section>').join('')+'</div></details>':''}
   <div class="ab-buttons">${archive?link('meeting','현재 회의 보기','btn white') :''}${btn('copy','회의록 복사','btn white')}</div>
   <div class="ab-row ab-actions">${archive?link('records','성장 기록 보기','plain'):''}${archive?'':btn('reset','다른 조건으로 회의하기','plain')}</div>

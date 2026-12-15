@@ -34,3 +34,35 @@ footer a{color:var(--deep);font-weight:650;text-decoration:none}
 .privacy-tools .pill[aria-pressed=true]{color:#7b4513;background:#fff6e9;border-color:#edddc4}
 .data-page .panel{box-shadow:none}
 .data-page .data-actions:empty{display:none}
+
+/* Keep both versions readable on a phone without clipping the edited text. */
+.record-diff {margin-top:14px;overflow-wrap:anywhere}
+.record-diff h3 {font-size:1.04rem;margin-bottom:10px}
+.record-diff>div {margin:8px 0;padding:10px 14px;background:var(--light);border-radius:12px}
+.record-diff h4 {margin:0 0 10px;font-size:1rem}
+.record-diff dl {display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;margin:0;line-height:1.55}
+.record-diff dt {color:var(--deep);font-weight:650}
+.record-diff dd {margin:0;white-space:pre-wrap}
+.conflict-actions {margin-top:16px;padding-top:16px}
+.conflict-actions>* {min-height:44px;white-space:normal}
+.entry[data-recent-save] {border-color:var(--deep);background:#f5fcf8}
+.save-mark {display:block;margin-bottom:10px;color:var(--deep);font-size:.94rem}
+.entry .row {gap:4px 10px;flex-wrap:wrap}
+.entry h2,.entry p,.record-results small,.reflection p {overflow-wrap:anywhere}
+#dataFeedback:focus-visible {outline:2px solid var(--deep);outline-offset:3px}
+@media(max-width:480px) {
+ .record-diff dl {grid-template-columns:1fr;gap:2px}
+ .record-diff dt {font-size:.9rem}
+ .record-diff dd+dt {margin-top:8px}
+ .conflict-actions {display:grid;grid-template-columns:1fr 1fr}
+ .conflict-actions>:last-child {grid-column:1/-1}
+ .conflict-actions>* {min-width:0;overflow-wrap:anywhere}
+}
+
+.jump-review {margin-bottom:14px;gap:12px}
+.jump-review svg {transform:rotate(90deg)}
+.list .tracker summary:focus,.brush-up button:focus-visible {outline:3px solid var(--deep);outline-offset:4px;border-radius:8px}
+.modalbody .record-diff+.hint {margin-top:10px}
+.modalbody .record-diff dt,.modalbody .record-diff dd {overflow-wrap:anywhere}
+.modalbody .response:focus {outline:none}
+.modalbody .response:focus-visible .reason {outline:2px solid var(--deep);outline-offset:2px}

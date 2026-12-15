@@ -161,3 +161,6 @@
 .final-note .ab-field small{display:inline}
 .final-note .ab-field{margin-top:6px}
 .final-note textarea{background:white}
+/* Keep each document action legible when large text needs another row. */
+.ab-memo>.ab-buttons{flex-wrap:wrap}
+.ab-memo>.ab-buttons .btn{flex:1 1 8em;min-width:0}

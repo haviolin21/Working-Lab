@@ -4,7 +4,7 @@ import {esc,localRoute,reviewText,privateEntry} from './safety.mjs'
 import {recordStore,sameValue} from './record-store.mjs'
 import {progressFor} from './progress.mjs'
 import {firstSteps,methodsByCase} from './first-steps.mjs'
-import {trialNote} from './trial-explainer.mjs'
+import {trialNote,choices as trialChoices} from './trial-explainer.mjs'
 import {meetingPractice} from './meeting-controller.mjs'
 import {experimentPractice} from './experiment-controller.mjs'
 import {reportPractice} from './report-controller.mjs'
@@ -19,7 +19,7 @@ import {growthPractice} from './growth-controller.mjs'
 import {strategyPractice} from './strategy-controller.mjs'
 import {planning} from './plan-controller.mjs'
 import {ideaPractice} from './discovery-controller.mjs'
-import {trail,drills,reviewOption,isPersonal,closed,changeLabels,nextDate} from './growth.mjs'
+import {trail,drills,reviewOption,isPersonal,closed,changeLabels,nextDate,recordDifferences} from './growth.mjs'
 import {situations,searchTerms,entry,guides,practiceLink} from './glossary.mjs'
 import {road,learned,contrast} from './journey.mjs'
 import {practiceFigure,adjust,priceGraphic,warmFigure} from './visuals.mjs'
@@ -63,7 +63,7 @@ function icon(name,size=20){return `<svg aria-hidden="true" width="${size}" heig
 const storage=recordStore(KEY)
 let storageIssue=false
 const edits=new Map()
-let editBase=null,writing=false
+let editBase=null,writing=false,recentlySaved=null
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date())
 const id=()=>crypto.randomUUID()
 const dateText=v=>v?esc(v).replaceAll('-','. '):'날짜 미정'
@@ -191,8 +191,16 @@ function bars(){
  <hr>${!need||need>15000?'이 계산기의 주문 범위에서는 평소의 300만 원을 남길 수 없어요.':`${money(draft.price)} 쿠폰으로 300만 원을 남기려면 최소 <strong>${fmt(need)}건</strong>이 필요해요.`}`
 }
 function comparison(obj){
+ if(obj.fromTrial){
+  const reason=obj.after?.trim()||data.grounds[obj.ground]
+  return `<div class="trial-history">
+   <p>1분 체험에서 고른 답 · <b>${esc(trialChoices[obj.first])}</b></p>
+   ${trialNote(obj,'trial-middle')}
+   <p>기초 연습에서 내린 판단 · <b>${esc(data.goals[obj.final])}</b>${reason?'<br>'+esc(reason):''}</p>
+  </div>`
+ }
  const card=(name,v,s)=>`<div><small>${name}</small><b>${esc(data.goals[v])}</b><p>${esc(s)}</p></div>`
- return `<div class="thoughts">${card('처음 내린 판단',obj.first,obj.before?.trim()||data.reasons[obj.because]||(obj.fromTrial?'1분 체험에서 고른 답이에요.':''))}${card('다시 내린 판단',obj.final,obj.after?.trim()||data.grounds[obj.ground])}</div>`
+ return `<div class="thoughts">${card('처음 내린 판단',obj.first,obj.before?.trim()||data.reasons[obj.because]||'')}${card('다시 내린 판단',obj.final,obj.after?.trim()||data.grounds[obj.ground])}</div>`
 }
 function datePicker(obj){
  return fields('due','다시 볼 날짜 <small>선택</small>','','date',obj)+`<div class="pills date-choices">${[[1,'내일'],[3,'3일 뒤'],[7,'일주일 뒤'],[0,'날짜 지우기']].map(([days,text])=>act('setDate:'+days,text,'pill')).join('')}</div><p class="hint">저장 후 정한 날짜가 되면 이 브라우저의 홈에 보여요.</p>`
@@ -363,17 +371,34 @@ try{
   put(key,s);saved[key]=true
  }
 }catch{storageIssue=true}
+function focusRecordElement(el){
+ el?.focus?.({preventScroll:true})
+ el?.scrollIntoView?.({block:'center'})
+}
+function reviewIssue(message){
+ const notice=modal.querySelector('#reviewIssue')
+ if(!notice)return notify(message)
+ notice.textContent=message
+ notice.scrollIntoView?.({block:'center'})
+}
 function persist(change,success,fail){
  storage.save(change,result=>{
   if(result.records)records=result.records
   if(result.failed||result.conflict){
-   fail?.()
+   if(fail?.(result)===true)return
    if(result.conflict==='record'&&edit&&edit.id===change.before?.id){
     const latest=result.current
-    const summary=latest?`<h3>최근 저장본</h3><p>${esc(latest.title)}</p><p>${esc(latest.result||latest.action)}</p>`:''
+    const summary=latest?recordDifferences(latest,edit,ui):''
+    const intent=change.after?'저장하지 않았어요.':'삭제하지 않았어요.'
     popup(latest?'다른 탭에서 이 기록을 수정했어요.':'다른 탭에서 이 기록을 삭제했어요.',
-     `<p>이 탭에서 쓴 내용은 그대로 두었어요. 새 기록으로 따로 저장하거나, 내 수정을 취소하고 최신 상태를 확인할 수 있어요.</p>${summary}
-     <div class="actions">${act('close','계속 수정','btn white')}${act('discardEdit','내 수정 취소','plain')}${act('saveCopy','새 기록으로 저장')}</div>`)
+     `<p>${intent} 이 탭에서 쓴 내용은 남아 있어요.</p>${summary}
+     <p class="hint">새 기록으로 저장하면 이 탭의 날짜와 내용을 별도 사본에 담아요.</p>
+     <div class="actions conflict-actions">${act('close','계속 수정','btn white')}${act('discardEdit','내 수정 취소','plain')}${act('saveCopy','새 기록으로 저장')}</div>`)
+   }else if(result.failed&&edit&&change.before?.id===edit.id&&!change.after){
+    if(modal.open)modal.close()
+    error('기록을 삭제하지 못했어요. 이 탭의 내용은 남아 있어요. 브라우저의 저장 권한을 확인한 뒤 다시 시도해 주세요.')
+   }else if(result.failed&&change.after&&((edit&&(change.before?.id===edit.id||!change.before))||(route==='check'&&work.source))){
+    error('저장하지 못했어요. 입력한 글은 이 탭에 남아 있어요. 새로고침하지 말고 저장 공간과 권한을 확인한 뒤 다시 저장해 주세요.')
    }else notify(result.failed?'저장하지 못했어요. 내 데이터 관리에서 저장 상태를 확인해 주세요.':result.conflict==='progress'?'다른 탭에서 이 진도를 변경했어요. 이 탭의 답은 저장하지 않았어요.':'다른 탭에서 기록이 바뀌었어요. 최신 기록을 확인해 주세요.')
    return
   }
@@ -390,6 +415,7 @@ window.addEventListener('storage',event=>{
  if(event.key===OBS&&!event.newValue&&!plans.fieldPending())plans.forgetObservation()
  if(route==='data'&&!modal.open)render(false)
  if(event.key!==KEY&&event.key!==null)return
+ recentlySaved=null
  refreshRecords()
  if(edit&&!hasEdit()&&!records.some(r=>r.id===edit.id)){
   edit=null;editBase=null
@@ -524,7 +550,7 @@ function historySummary(key,s){
  const c=curricula[key]
  return `<div class="judgement"><div><small>내가 고른 판단</small><b>${esc(selected)}</b></div><div><small>${icon('star',16)} 추천 판단</small><b>${c.conclusion}</b></div></div>
  <p class="story-line">${summaryText(key,s)}</p>
- ${first?`<details><summary>처음 생각과 비교하기</summary>${key==='lesson'?comparison(s):`<p>처음에는 ‘${esc(first)}’를 골랐어요. 모임을 직접 열어 보니 10명 중 3명이 출발했어요.</p>`}</details>`:''}`
+ ${first&&key==='lesson'&&s.fromTrial?comparison(s):first?`<details><summary>처음 생각과 비교하기</summary>${key==='lesson'?comparison(s):`<p>처음에는 ‘${esc(first)}’를 골랐어요. 모임을 직접 열어 보니 10명 중 3명이 출발했어요.</p>`}</details>`:''}`
 }
 function explanation(q,j){
  return Array.isArray(q.why)?q.why[j]:q.why
@@ -579,7 +605,7 @@ function finalReview(key,s){
  if(s.short)return ''
  const guidedSummary=`<h3>${c.conclusion}</h3><p>${c.why}</p><p class="story-line">${c.next}</p>${historySummary(key,s)}`
  if(!decisionFor(key,s))return historySummary(key,s)
- return `<details class="foundation"><summary>앞에서 함께 푼 사례의 결론 보기</summary>${guidedSummary}</details>`
+ return `<details class="foundation"><summary>${key==='lesson'&&s.fromTrial?'쿠폰 체험부터 기초 연습까지 · 내 판단과 근거':'앞에서 함께 푼 사례의 결론 보기'}</summary>${guidedSummary}</details>`
 }
 function takeawayId(key,s){
  const ids={startup:['target','measure','lean'],lesson:['visitor','exp','margin'],review:['frequency','load','capacity']}
@@ -640,7 +666,7 @@ function logCase(){
   s.logged=true;s.logId=r.id;tab='all';render(false);notify('성장 기록에 학습 결과를 저장했어요.')
  },()=>{writing=false})
 }
-function isDue(r){return !!r.due&&r.due<=today()&&!r.result}
+function isDue(r){return !!r.due&&r.due<=today()&&!closed(r)}
 function mastery(){
  const lessons=records.filter(r=>caseKey(r))
  if(!lessons.length)return ''
@@ -649,7 +675,7 @@ function mastery(){
   const latest=sets[0]
   if(!latest)return `<div class="unseen">${link('learn/'+k,curricula[k].name+' 시작하기','plain')}</div>`
   const ev=evidence(k,latest),missed=ev.filter(e=>!e.ok&&!latest.revisited?.[e.field])
-  return `<details><summary>${curricula[k].name} · ${sets.length}회 <small>${!ev.length?latest.short?'실전 완료':'이전 기록':missed.length?'다시 볼 항목 '+missed.length+'개':'응답한 항목 확인 완료'}</small></summary>
+  return `<details><summary data-history="${k}">${curricula[k].name} · ${sets.length}회 <small>${!ev.length?latest.short?'실전 완료':'이전 기록':missed.length?'다시 볼 항목 '+missed.length+'개':'응답한 항목 확인 완료'}</small></summary>
   <p>${curricula[k].lesson}</p>${latest.lab?`<p>실전 · ${esc(summaryChoice(k,latest))}</p>`:''}${answerLog(k,latest)}
   ${link('records/'+latest.id,'최근 기록 열기','plain')}</details>`
  }).join('')
@@ -677,7 +703,7 @@ function draftLinks(){
  }
  if(plans.fieldPending())pending.push(link('fieldnote','내 관찰 노트 이어서 작성','plain'))
  const applied=[inspection.resume(),experimentLab.resume(),meetingLab.resume(),...reportLab.pending()]
- for(const v of applied)if(v&&!v.saved)pending.push(link(v.url,v.name+' · '+v.stage+' 이어가기','plain'))
+ for(const v of applied)if(v&&!v.saved)pending.push(link(v.url,v.name+' · '+(v.result?v.action:v.stage+' 이어가기'),'plain'))
  return pending.length?`<section class="pending-records"><h2>이 탭에서 작성 중</h2>
  <p>새로고침하면 저장하지 않은 내용은 사라져요. 이어서 작성한 뒤 해당 화면에서 저장해 주세요.</p>
  ${pending.join('')}</section>`:''
@@ -691,11 +717,11 @@ function emptyResults(hasProgress){
  if(hasProgress)return '<p class="hint record-hint">기본 사례를 마친 뒤 ‘학습 기록 저장’을 누르거나 업무 계획을 저장하면 여기에 표시돼요.</p>'
  return `<div class="empty panel">${box('notebook','mint')}<h2>첫 기록을 남겨 보세요.</h2><p>연습이 끝나면 ‘학습 기록 저장’을 눌러 보세요. 따로 글을 쓰지 않아도 돼요.</p><div class="actions">${link('cases','사례 연습')}${link('check','업무 점검','btn white')}</div></div>`
 }
-let pendingData=null
+let pendingData=null,dataFeedback=null
 function managePage(){
  let snapshot
  try{snapshot=inventory(localStorage)}catch{}
- return dataView(snapshot,unfinishedWork().length+edits.size,ui)
+ return dataView(snapshot,unfinishedWork().length+edits.size,ui,dataFeedback)
 }
 function clearWriting(){
  work={};workSource='';workDrafts.clear();edits.clear();edit=null;editBase=null
@@ -744,9 +770,16 @@ function applyData(){
   return {success:true}
  },result=>{
   writing=false;modal.close()
+  dataFeedback=null
   if(!result.success){
+   const message=result.conflict?'다른 탭에서 내용이 바뀌어 작업을 중단했어요. 현재 상태를 확인하고 다시 선택해 주세요.':
+    scope==='period'?'보관 기간을 변경하지 못했어요. 아래의 현재 설정과 브라우저의 저장 권한을 확인한 뒤 다시 선택해 주세요.':
+    '삭제를 완료하지 못했어요. 남은 기록과 브라우저의 저장 권한을 확인한 뒤 다시 시도해 주세요.'
+   if(route!=='data')return notify(message)
+   dataFeedback={scope,message}
    render(false)
-   return notify(result.conflict?'다른 탭에서 내용이 바뀌었어요. 다시 확인해 주세요.':'변경을 완료하지 못했어요. 남은 항목을 다시 확인해 주세요.')
+   focusRecordElement($('#dataFeedback'))
+   return
   }
   if(scope==='all'||scope==='broken')return endSession()
   if(scope==='observation')plans.forgetObservation()
@@ -759,14 +792,38 @@ function applyData(){
  })
 }
 
+function matchesFilter(a){
+ switch(tab){
+  case 'mine':return isPersonal(a)
+  case 'case':return !!caseKey(a)
+  case 'due':return isDue(a)
+  case 'later':return !isDue(a)&&!closed(a)
+  case 'done':return closed(a)
+  default:return true
+ }
+}
+function savedChoice(k,r){
+ const summary=summaryChoice(k,r)
+ if(summary)return '내 선택 · '+esc(summary)
+ const item=evidence(k,r).find(({field})=>books[k][field].options[r[field]])
+ return item?esc(item.topic)+' · '+esc(books[k][item.field].options[r[item.field]]):'저장한 사례 자세히 보기'
+}
+function recordTiming(r){
+ if(closed(r))return r.reflected?'회고한 날 '+dateText(r.reflected):'회고 보기'
+ return r.due?'다시 볼 날짜 '+dateText(r.due):'자세히 보기'
+}
 function recordList(){
  const sorted=[...records].sort((a,b)=>Number(isDue(b))-Number(isDue(a)))
- const list=sorted.filter(a=>tab==='all'||(tab==='mine'?isPersonal(a):tab==='case'?!!caseKey(a):tab==='due'?isDue(a):tab==='later'?!isDue(a)&&!a.result:!!a.result))
+ // Number the full private list before filtering. New records are prepended.
+ const labels=new Map(records.filter(privateEntry).reverse().map((r,i)=>[r.id,i+1]))
+ const list=sorted.filter(matchesFilter)
  const pending=draftLinks()
+ const reviewCount=drills(records).length
  const progress=[meetingLab,experimentLab,reportLab,inspection,retroLab,priorityLab,growthLab,strategies,plans,ideas].map(c=>c.records()).join('')
  const basic=keys.filter(k=>saved[k])
  return `<div class="narrow list">${title('성장 기록','저장한 연습 결과와 업무 계획을 다시 보고, 해 본 일과 배운 점을 남겨 보세요.')}
  ${privacyTools()}
+ ${reviewCount?act('jumpReview','복습할 문제 '+reviewCount+'개 보기 '+icon('arrow',16),'btn white jump-review'):''}
  ${storageIssue?'<p class="privacy-alert">일부 기록을 불러오지 못했어요. <a href="#data">저장 상태 확인</a></p>':''}
  ${pending}${progress||basic.length?'<h2 class="record-heading">저장한 진도와 실습 자료</h2>':''}
  ${progress}
@@ -775,11 +832,11 @@ function recordList(){
  <section class="record-results" aria-labelledby="resultTitle"><h2 id="resultTitle" class="record-heading">기본 사례 결과와 업무 기록</h2>
  ${records.length?`<div class="pills filters" role="group" aria-label="기본 사례 결과와 업무 기록 필터">${filters.map(([k,t])=>act('tab:'+k,t,'pill',`aria-pressed="${k===tab}"`)).join('')}</div>
  <p class="hint" role="status">${filters.find(([k])=>k===tab)[1]} · ${list.length}건</p>`:''}
- ${list.length?list.map((r,index)=>{
+ ${list.length?list.map(r=>{
   const k=caseKey(r)
-  return `<a href="#records/${esc(r.id)}" class="panel entry"><div class="row"><span class="eyebrow">${k?'사례 연습':r.source==='free'?'내 업무 점검':r.source?'가상 업무':'내 업무 점검'}</span><small>${dateText(r.date)}</small></div>
-  <h2>${covered(r)?'내 업무 기록 '+(index+1):esc(r.title||curricula[k]?.name)}</h2><p>${covered(r)?'열어서 업무 내용과 다음 행동을 확인하세요.':k?'내 선택 · '+esc(summaryChoice(k,r)):'다음 행동 · '+esc(r.action)}</p>
-  <div class="row"><span class="status">${r.result?'회고 완료':isDue(r)?'돌아볼 때예요':r.due?'확인 예정':'기록 저장됨'}</span><small>${r.due?'다시 볼 날짜 '+dateText(r.due):'자세히 보기'}</small></div></a>`
+  return `<a href="#records/${esc(r.id)}" class="panel entry"${recentlySaved===r.id?' data-recent-save':''}>${recentlySaved===r.id?'<strong class="save-mark">방금 저장한 기록</strong>':''}<div class="row"><span class="eyebrow">${k?'사례 연습':r.source==='free'?'내 업무 점검':r.source?'가상 업무':'내 업무 점검'}</span><small>${dateText(r.date)}</small></div>
+  <h2>${covered(r)?'내 업무 기록 '+labels.get(r.id):esc(r.title||curricula[k]?.name)}</h2><p>${covered(r)?'열어서 업무 내용과 다음 행동을 확인하세요.':k?savedChoice(k,r):'다음 행동 · '+esc(r.action)}</p>
+  <div class="row"><span class="status">${closed(r)?'회고 완료':isDue(r)?'돌아볼 때예요':r.due?'확인 예정':'기록 저장됨'}</span><small>${recordTiming(r)}</small></div></a>`
  }).join(''):emptyResults(!!(pending||progress||basic.length))}</section>
  <div class="below">${act('privacy','기록 저장 안내','plain')}</div></div>`
 }
@@ -974,10 +1031,10 @@ function workNote(save){
   const {source,title,reason,basis,action,due,course,takeQuestion,focusId,evidence,origin}=work
   if(writing)return
   writing=true
-  const current=work
-  persist({after:{type:'work',source,course,title,reason,basis,action,due,takeQuestion,focusId,evidence,origin,date:today(),id:id(),question:q,tip:work.report?.tip}},()=>{
+  const current=work,recordId=id()
+  persist({after:{type:'work',source,course,title,reason,basis,action,due,takeQuestion,focusId,evidence,origin,date:today(),id:recordId,question:q,tip:work.report?.tip}},()=>{
    writing=false;tab='all';workDrafts.delete(current.slot)
-   if(work===current){work={};workSource='';location.hash='records'}
+   if(work===current){work={};workSource='';recentlySaved=recordId;location.hash='records'}
    notify('업무 점검 내용을 저장했어요.')
   },()=>{writing=false})
  }else popup('내 판단 정리',paragraph(esc(work.title),esc(work.reason))+carry(work)+(work.evidence?paragraph('더 확인할 근거',esc(work.evidence)):'')+(q?paragraph('결정 전에 확인할 질문',q)+'<p>'+esc(work.report.tip)+'</p>':'')+paragraph('다음 행동',esc(work.action?.trim()||'아직 정하지 않았어요.'))+`<p>다시 볼 날짜 · ${dateText(work.due)}</p><p class="hint">이 탭에서는 이어서 쓸 수 있어요. 마쳤다면 작성한 글을 지울 수 있어요.</p><div class="actions">${act('close','계속 작성','btn white')}${act('endWork','작성 내용 지우기','plain red')}</div>`)
@@ -1008,7 +1065,8 @@ function changePage(){
   const canReturn=route.startsWith('reports/')||route==='roadmap'||['discovery','goals','fieldnote','strategy','growth','priority','retro'].includes(route.split('/')[0])||keys.includes(route)||route.startsWith('learn/')&&keys.includes(route.slice(6))
   returnRoute=['experiment','inspection','meeting'].includes(route.split('/')[0])?route.split('/')[0]:canReturn?route:''
  }
- if(target!=='records')ui.discreet=true
+ if(target!=='records'){ui.discreet=true;recentlySaved=null}
+ if(target!=='data')dataFeedback=null
  route=target
  const [area,story,method]=route.split('/')
  if(route==='meeting/draft')meetingLab.reviewDraft()
@@ -1052,6 +1110,7 @@ function changePage(){
   s.started=true;sync()
  }
  render(true)
+ if(route==='records'&&recentlySaved)focusRecordElement($('[data-recent-save]'))
  if(!modal.open&&story!=='saved'){
   if(area==='reports')reportLab.returnToAnswer()
   if(area==='inspection')inspection.returnToAnswer()
@@ -1087,6 +1146,7 @@ function navigate(by){
 function retryPopup(field){
  const key=scratch.retry.key
  popup(books[key][field].topic+' 복습',`<p>${route.startsWith('concepts/')?'진도에 영향을 주지 않는 짧은 연습이에요.':'원래 답과 점수는 바뀌지 않아요.'}</p>${promptFor(key,field)?`<div class="context-row">${promptFor(key,field)}</div>`:''}${quizBlock(key,field,scratch.retry,'retryPick')}
+ <div id="reviewIssue" class="error" role="alert"></div>
  <div class="actions">${act('close',route.startsWith('concepts/')?'개념으로 돌아가기':'닫기','btn white')}${scratch.retry.record&&scratch.retry[field]===books[key][field].right?act('reviewed:'+field,'복습 완료 저장'):''}</div>`)
 }
 function updateWorkAction(){
@@ -1346,7 +1406,14 @@ document.addEventListener('click',e=>{
   s.guided=!guided();if(s.explain)delete s.explain[pageOf(key,s)]
   render(false,idKey);sync();return
  }
- if(a==='retryPick'){answer(scratch.retry,b,+i);retryPopup(b);modal.querySelector('[aria-pressed="true"]')?.focus();return}
+ if(a==='retryPick'){
+  answer(scratch.retry,b,+i)
+  retryPopup(b)
+  const feedback=modal.querySelector('.response')
+  feedback?.focus?.({preventScroll:true})
+  feedback?.scrollIntoView?.({block:'start'})
+  return
+ }
  if(a==='repick'){
   const list=t.closest('.question-set')?.querySelector('.choices')
   list?.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true})
@@ -1394,6 +1461,7 @@ document.addEventListener('click',e=>{
  if(a==='preset'){
   $('#price').value=b;$('#orders').value=i;math();return
  }
+ if(a==='jumpReview')return focusRecordElement($('.brush-up button[data-do^="drill:"]'))
  if(a==='drill'){
   const e=drills(records).find(x=>x.key===b&&x.field===i)
   if(e){scratch.retry={key:b,record:e.record};return retryPopup(i)}
@@ -1403,13 +1471,18 @@ document.addEventListener('click',e=>{
   const {key,record}=scratch.retry
   if(!record||scratch.retry[b]!==books[key][b].right)return
   const before=records.find(r=>r.id===record)
-  if(!before)return
+  if(!before)return reviewIssue('다른 탭에서 기록을 삭제했어요. 복습은 저장되지 않았어요.')
   const after={...before,revisited:{...before.revisited,[b]:today()}}
   persist({before,after},()=>{
    if(edit?.id===record&&sameValue(editBase,before)){editBase=after;edit.revisited=after.revisited}
    const local=edits.get(record)
    if(local&&sameValue(local.base,before)){local.base=after;local.draft.revisited=after.revisited}
-   modal.close();render(false);notify('복습을 저장했어요. 처음 답은 그대로 남아요.')
+   modal.close();render(false)
+   if(route==='records')focusRecordElement($('[data-history="'+key+'"]'))
+   notify('복습을 저장했어요. 처음 답은 그대로 남아요.')
+  },result=>{
+   reviewIssue(result.failed?'복습을 저장하지 못했어요. 저장 공간과 권한을 확인한 뒤 이 창에서 다시 저장해 주세요.':'다른 탭에서 기록이 바뀌었어요. 창을 닫고 최신 기록에서 다시 풀어 주세요.')
+   return true
   })
   return
  }
@@ -1515,16 +1588,18 @@ document.addEventListener('click',e=>{
   modal.close();setAction(edit||work,edit?nextAction(caseKey(edit),edit):work.suggestion);return
  }
  if(a==='saveWork'||a==='workNote')return workNote(a==='saveWork')
- if(a==='tab'){tab=b;render(false,idKey);return}
+ if(a==='tab'){tab=b;recentlySaved=null;render(false,idKey);return}
  if(a==='discardEdit'&&edit)return confirmBox('이 탭에서 수정한 내용을 지울까요?','저장하지 않은 수정만 지우고 목록으로 돌아가요. 다른 탭에서 저장한 내용은 그대로 남아요.','discardYes','수정 취소하기')
  if(a==='discardYes'&&edit){finishEdit(edit);return}
  if(a==='delete'&&edit)return confirmBox('이 기록을 삭제할까요?',hasEdit()?'저장한 기록과 이 탭에서 수정 중인 내용을 모두 삭제해요. 삭제 후에는 복구할 수 없어요.':'삭제 후에는 복구할 수 없어요.','deleteYes')
- if(a==='deleteYes'&&edit){
+ if(a==='deleteYes'&&edit&&!writing){
   const item=edit
+  writing=true
   persist({before:editBase},()=>{
+   writing=false
    for(const k of keys)if(state(k).logId===item.id){state(k).logged=false;delete state(k).logId}
    finishEdit(item)
-  })
+  },()=>{writing=false})
   return
  }
  if((a==='edit'||a==='saveCopy')&&edit&&!writing){
@@ -1536,7 +1611,7 @@ document.addEventListener('click',e=>{
   }
   if(!validDate())return
   if(reviewBeforeSave(edit))return
-  const item=edit,copy=a==='saveCopy'
+  const item=edit,copy=a==='saveCopy',submitted=structuredClone(item)
   const reflected=closed(item)?editBase.reflected||today():undefined
   const after={...item,reflected,learn:item.learn?.trim(),result:item.result?.trim(),changed:today()}
   if(copy){after.id=id();after.title=(item.title||curricula[caseKey(item)]?.name||'기록').slice(0,89)+' (사본)';after.date=today()}
@@ -1544,8 +1619,23 @@ document.addEventListener('click',e=>{
   persist({before:copy?undefined:editBase,after},()=>{
    writing=false
    const parent=state(caseKey(item))
-   if(!copy&&parent?.logId===item.id)Object.assign(parent,{action:item.action,due:item.due,after:item.after})
-   tab='all';finishEdit(item)
+   if(!copy&&parent?.logId===item.id)Object.assign(parent,{action:after.action,due:after.due,after:after.after})
+   // A lock in another tab can delay this write beyond the next keystroke.
+   if(!sameValue(item,submitted)){
+    if(!copy){
+     if(edit===item)editBase=after
+     const pending=edits.get(item.id)
+     if(pending?.draft===item)pending.base=after
+    }
+    if(edit===item)showEditStatus()
+    notify('저장한 뒤에 쓴 내용이 있어요. 추가한 내용을 한 번 더 저장해 주세요.')
+    return
+   }
+   if(edit===item){
+    if(!matchesFilter(after))tab='all'
+    recentlySaved=after.id
+   }
+   finishEdit(item)
    notify(copy?'이 탭의 내용을 새 기록으로 저장했어요.':'변경한 내용을 저장했어요.')
   },()=>{writing=false})
  }

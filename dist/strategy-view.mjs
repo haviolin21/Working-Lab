@@ -126,7 +126,7 @@ export function strategyView(k,s,card,states,saved,ui,illustration){
  ${fresh?`<div class="strategy-change"><p>목표 카드가 달라졌어요. 이 계획은 이전 목표를 기준으로 작성했어요.</p>${act('strategy:refresh','변경된 목표 확인','plain')}</div>`:''}
  ${[selectScope,organize,review,documentView][step](k,s,ui)}
  <p class="idea-error" role="alert"></p>
- ${done?(resultDock(ui,'strategy',saved&&!canLoad?'계획서 저장 완료':'계획서 저장',saved&&!canLoad,saved,link('growth/'+k,'성장 전략 실습'))):`<div class="idea-bar">${step?act('strategy:prev','이전','btn white'):link('roadmap','로드맵','btn white')}
+ ${done?(resultDock(ui,'strategy',saved&&!canLoad?'계획서 저장 완료':'계획서 저장',saved&&!canLoad,saved,link('growth/'+k,'성장 전략 실습'),k)):`<div class="idea-bar">${step?act('strategy:prev','이전','btn white'):link('roadmap','로드맵','btn white')}
  ${act('strategy:next',label)}</div>`}
  <div class="idea-storage">
  ${done?act('strategy:copy',icon('book',17)+'계획서 복사','plain'):act('strategy:save',icon('notebook',16)+(saved&&!canLoad?'진행 저장 완료':'진행 저장'),'plain')}

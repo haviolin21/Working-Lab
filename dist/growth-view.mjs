@@ -3,6 +3,7 @@ import {fromMemo,briefing} from './priority.mjs'
 import {stages,chapters,cases,decisions,lines,result,selection} from './growth-lab.mjs'
 import {storyKeys,stories} from './discovery.mjs'
 import {caseTabs} from './source-view.mjs'
+import {attempt,briefs,decisions as planDecisions,inspect,threshold} from './strategy.mjs'
 
 const pressed=on=>'aria-pressed="'+on+'"'
 const fmt=n=>n.toLocaleString('ko-KR')
@@ -21,6 +22,24 @@ function stageDetail(k,s){
  <p><strong>${desc}</strong> ${ok?c.finding:reason+' 비율이 하락한 곳을 다시 찾아보세요.'}</p>
  ${row.delta===0?'':`<details><summary>%포인트는 어떻게 계산하나요?</summary><p>두 비율을 그대로 빼서 차이를 나타낼 때 쓰는 단위예요. 여기서는 큰 수에서 작은 수를 빼면 ${Math.max(row.previous.rate,row.current.rate)} − ${Math.min(row.previous.rate,row.current.rate)} = ${Math.abs(row.delta)}%포인트예요.</p></details>`}</div>`
 }
+const growthQuestions={
+ startup:'신청한 러너가 실제로 함께 뛰고 다시 참여하는지도 살펴봐요.',
+ lesson:'쿠폰을 덜 바꿔도 더 비싸게 살 수 있어요. 총액을 비교하고 실제로 아낀 고객을 살펴봐요.',
+ review:'다시 묻지 않은 고객도 답을 기다릴 수 있어요. 안내를 보고 문제가 해결됐는지 살펴봐요.'
+}
+function planContext(k,plan,ui){
+ const {metric,baseline,quality}=inspect(k,plan)
+ const choice=attempt(plan).decision
+ return `<div class="ws-context">
+ <b>실행 계획 · ${plan.goal.weeks}주 차 목표</b>
+ <p>${metric} ${baseline}% → ${threshold(k,plan)}</p>
+ <p>${briefs[k].quality} ${quality}% (기준 ${briefs[k].prior}% 이상) · 내 판단은 <strong>${planDecisions[choice]}</strong></p>
+ <p>${growthQuestions[k]}</p>
+ <details><summary>앞에서 세운 실행 계획과 연결해 보기</summary>
+ <b>내 목표</b><p>${ui.esc(plan.goal.objective)}</p>
+ <b>첫 주에 하기로 한 일</b><p>${ui.esc(plan.paths[plan.path].tasks[0])}</p>
+ ${ui.link('strategy/'+k,'실행 계획서 보기','plain')}</details></div>`
+}
 function diagnose(k,s,ui,illustration,prior){
  const {act,link,esc,icon}=ui,c=cases[k],rows=lines(k)
  const max=s.unit?Math.max(...rows.flatMap(x=>[x.previous.count,x.current.count])):100
@@ -30,9 +49,8 @@ function diagnose(k,s,ui,illustration,prior){
  }
  return `<div class="idea-intro"><div><small>${stories[k].title} · 가상 사례</small>
  <h2>${c.title}</h2><p>${c.context}</p></div><div class="idea-art">${illustration(k)}</div></div>
- ${prior?`<details class="gl-more"><summary>앞에서 세운 실행 계획과 연결해 보기</summary><b>내 목표</b><p>${esc(prior.goal.objective)}</p><b>첫 주에 하기로 한 일</b><p>${esc(prior.paths[prior.path].tasks[0])}</p>
- <p>이 일이 아래 다섯 행동 중 어디에 영향을 줄지 생각해 보세요. 이번 실습은 별도의 가상 자료를 사용해요.</p>${link('strategy/'+k,'실행 계획서 보기','plain')}</details>`:''}
- <p>서비스가 성장하는 과정을 다섯 가지 행동으로 살펴보는 방법이 <strong>AARRR</strong>이에요. 지난번과 이번에 새로 들어온 두 그룹을 각각 4주씩 살펴봤어요.</p>
+ ${prior?planContext(k,prior,ui):''}
+ <p><strong>AARRR</strong>은 서비스가 성장하는 과정을 다섯 가지 행동으로 살펴보는 방법이에요. ${prior?'여기서는 앞선 계획과 별개로 새로 들어온 두 그룹의 가상 기록을 각각 4주씩 비교해요.':'새로 들어온 두 그룹을 각각 4주씩 살펴봤어요.'}</p>
  <div class="gl-prompt"><h2>비율이 떨어진 곳을 눌러 보세요.</h2>
  <div class="gl-switch" role="group" aria-label="표시 기준">${['비율','인원'].map((name,i)=>act('grow:unit:'+i,name,'',pressed(i===s.unit))).join('')}</div></div>
  <div class="gl-board" role="group" aria-label="지난 그룹과 이번 그룹의 행동 비교">
@@ -188,7 +206,7 @@ export function growthView(k,s,states,saved,ui,illustration,prior){
  <ol class="idea-steps">${chapters.map((name,i)=>`<li ${i===s.step?'aria-current="step"':i<s.step?'class="passed"':''}><span>${i<s.step?icon('tick',14):i+1}</span>${name}</li>`).join('')}</ol>
  <div class="idea-heading">${done?'<div><small>내 성장 전략 메모</small><h1>이번 주에 무엇을 제안할까요?</h1></div>':`<h1>${steps[s.step]}</h1>${act('concept:'+tip,icon('info',16)+about,'plain')}`}</div>
  ${[diagnose,measures,experiment,memo][s.step](k,s,ui,illustration,prior)}
- ${done?(resultDock(ui,'grow',same?'메모 저장 완료':'성장 메모 저장',same,saved,link('priority/'+k,'세 가지 일의 우선순위 정하기'))):`<div class="idea-bar">${s.step?act('grow:prev','이전','btn white'):link('roadmap','로드맵','btn white')}
+ ${done?(resultDock(ui,'grow',same?'메모 저장 완료':'성장 메모 저장',same,saved,link('priority/'+k,'세 가지 일의 우선순위 정하기'),k)):`<div class="idea-bar">${s.step?act('grow:prev','이전','btn white'):link('roadmap','로드맵','btn white')}
  ${act('grow:next',nextPrompt(k,s)[0])}</div>`}
  <div class="idea-storage">
  ${done?'':act('grow:save',icon('notebook',16)+(same?'진행 저장 완료':'진행 저장'),'plain')}

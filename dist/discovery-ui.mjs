@@ -119,7 +119,7 @@ export function discoveryPage(key,drafts,saved,ui,illustration,editing=false,m='
  <div class="idea-heading"><h1>${step?headings[step]:path.start}</h1>${done?'':act('concept:'+tip,icon('info',16)+tipLabel,'plain')}</div>
  ${stepBody()}
  <p class="idea-error" role="alert"></p>
- ${done?(resultDock(ui,'idea',savedHere?'노트 저장 완료':'아이디어 노트 저장',savedHere,saved[key],link('goals/'+key+'/'+m,'목표 설정하기'))):`<div class="idea-bar">${step?act('idea:prev','이전','btn white'):link(methodHome(key),'다른 방법','btn white')}
+ ${done?(resultDock(ui,'idea',savedHere?'노트 저장 완료':'아이디어 노트 저장',savedHere,saved[key],link('goals/'+key+'/'+m,'목표 설정하기'),key)):`<div class="idea-bar">${step?act('idea:prev','이전','btn white'):link(methodHome(key),'다른 방법','btn white')}
  ${act('idea:next',editing?'노트로 돌아가기':nextLabels[step])}</div>`}
  <div class="idea-storage">
  ${done?link('records','성장 기록 보기','plain'):act('idea:save',icon('notebook',16)+(savedHere?'진행 저장 완료':'진행 저장'),'plain','data-save-idea')}

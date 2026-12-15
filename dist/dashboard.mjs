@@ -101,9 +101,9 @@ function cover(model,ui,project){
   action=link('records/'+esc(due[0].id),icon('pen',18)+'회고 작성하기')
  }else if(advanced&&(!activeTime&&!resumeProject||advanced.touched>activeTime)){
   style='resume'
-  eyebrow=icon('play',16)+'응용 사례 · 이어서 연습하기'
+  eyebrow=icon('play',16)+(advanced.result?'응용 사례 · 저장 전':'응용 사례 · 이어서 연습하기')
   heading=esc(advanced.name)
-  description='‘'+esc(advanced.stage)+'’에서 멈췄어요. '+(advanced.saved?'저장한 답부터 이어가세요.':'이 탭에서 작성 중인 답이 있어요.')
+  description=advanced.result?'새로고침하면 이 탭에서 작성한 결과가 사라져요. 결과를 열어 성장 기록에 저장하세요.':'‘'+esc(advanced.stage)+'’에서 멈췄어요. '+(advanced.saved?'저장한 답부터 이어가세요.':'이 탭에서 작성 중인 답이 있어요.')
   action=link(advanced.url,icon('play',18)+esc(advanced.action))
  }else if(resumeProject){
   style='resume project-resume';art=project.k
@@ -120,15 +120,22 @@ function cover(model,ui,project){
   extra=stageInfo(current)
  }else if(project?.last>=0&&!project.next){
   style='resume';art=project.k
-  eyebrow='프로젝트 · '+cards[art].name+' · 6단계 완료'
-  heading='회고에서 정한 일을<br>다시 살펴볼까요?'
-  description='지난 선택과 그 결과를 보고 다음에 시도할 일을 확인해 보세요.'
-  action=link('retro/'+art,icon('notebook',17)+'회고 노트 보기')
+  const pending=project.unsavedResults[0]
+  eyebrow='프로젝트 · '+cards[art].name+' · '+(pending?'6/6 작성 · '+project.savedCount+'/6 저장':'6단계 완료')
+  if(pending){
+   heading='아직 저장하지 않은<br>결과가 있어요'
+   description='새로고침하면 미저장 내용이 사라져요. 남겨 두려면 각 결과를 열어 저장해 주세요.'
+   action=link(pending.url,icon('notebook',17)+pending.product+' 열기')
+  }else{
+   heading='회고에서 정한 일을<br>다시 살펴볼까요?'
+   description='지난 선택과 그 결과를 보고 다음에 시도할 일을 확인해 보세요.'
+   action=link('retro/'+art,icon('notebook',17)+'회고 노트 보기')
+  }
  }else if(project?.last>=0&&v){
   style='resume project-resume';art=project.k
   eyebrow=`프로젝트 · ${cards[art].name} · ${v.index+1}단계`
   heading=v.question
-  description=v.index<project.last?`아직 해보지 않은 단계예요. ${v.name} 실습으로 돌아가 볼까요?`:`${project.list[project.last].product}까지 작성했어요. 다음으로 ${v.name} 실습을 해 보세요.`
+  description=v.index<project.last?`이 브라우저에 저장된 ${v.name} 결과가 없어요. 이 단계부터 시작해 볼까요?`:`${project.list[project.last].product}까지 작성했어요. 다음으로 ${v.name} 실습을 해 보세요.`
   action=link(v.url,icon('play',17)+v.name+' 시작하기')
  }else if(!next){
   style='reflect'

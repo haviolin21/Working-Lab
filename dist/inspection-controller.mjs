@@ -1,4 +1,4 @@
-import {revisitChoice,updateDraftHint} from './decision-review.mjs'
+import {pendingResult,revisitChoice,updateDraftHint} from './decision-review.mjs'
 import {progressFor} from './progress.mjs'
 import {inspectionKey,newInspection,restoreInspection,ready,report,stages,options,goal,excess,proposalOutcome} from './inspection.mjs'
 import {inspectionView} from './inspection-view.mjs'
@@ -147,7 +147,8 @@ export function inspectionPractice({ui,render,notify,modal,confirmBox,popup}){
   if(pick>=0)revisitChoice('[data-do="iq:'+field+':'+pick+'"]')
  }
  function resume(){
-  if(s.step>=5||s.first<0)return null
+  if(s.first<0)return null
+  if(s.step===5)return isSaved()?null:pendingResult('inspection','상품 검수와 자동화','검수 결정서',progress.time(inspectionKey))
   return {url:'inspection',name:'상품 검수와 자동화',stage:stages[s.step],action:'상품 검수 이어가기',saved:isSaved(),touched:progress.time(inspectionKey)}
  }
  return {page,status,resume,returnToAnswer,click,records,input,reviewDraft,hasNotes:()=>!!(draft||final)}

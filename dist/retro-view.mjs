@@ -23,7 +23,8 @@ function before(s,f,ui){
  return `<p>회고는 다음 결정을 더 잘하기 위해 기대와 실제 결과가 달랐던 이유를 살펴보는 일이에요. 먼저 팀이 기대한 변화부터 볼게요.</p>
  ${card(s,ui)}
  <p class="rt-origin">${s.source.mine?'할 일과 담당자는 결정서에서 가져왔어요. 4주 뒤 결과는 선택한 안에 맞춰 준비한 가상 자료예요. 직접 쓴 문장은 결과에 영향을 주지 않아요.':'결정서가 없어도 이 예시로 바로 해 볼 수 있어요. 모든 숫자는 연습용이에요.'}</p>
- <h2>이번 팀의 목표</h2>
+ <h2>이번 4주 동안의 목표</h2>
+ <p>성장 실험 ‘${f.base.name}’의 결과를 출발점으로 삼아요. 이번에는 ${f.p.goal}명 더 늘리는 연습이에요.</p>
  <div class="rt-goal"><b>${f.head}</b>
  <div class="rt-numbers"><div>지난 4주<strong>${f.base.people}명</strong></div><div>이번 목표<strong>${f.target}명</strong></div><div>늘릴 인원<strong>+${f.p.goal}명</strong></div></div></div>
  <p>함께 지킬 조건도 있어요. <strong>${f.c.guard} ${f.c.floor}% 이상</strong>을 유지해야 해요.</p>
@@ -81,7 +82,19 @@ function decide(s,f,ui){
  ${i<0?'':`<div class="idea-coach rt-feedback" role="status"><b>선택한 방법 · ${paths[i]}</b>${f.advice[i]}</div>
  ${field(ui,'note','담당자에게 전할 메모 · 선택',s.notes[i],'무엇을 왜 바꾸는지, 다음에 확인할 점을 적어 보세요.')}`}`
 }
-function finish(k,s,f,ui){
+function projectSummary(state,ui){
+ if(!state||state.done<2)return ''
+ const {done,savedCount,unsavedResults}=state
+ const pending=unsavedResults.find(v=>v.id!=='retro')
+ return `<section class="ws-context" aria-label="프로젝트 저장 현황">
+ <b>프로젝트 · ${done}/6 작성 · ${savedCount}/6 저장</b>
+ ${unsavedResults.length?`<p>미저장 · ${unsavedResults.map(v=>v.product).join(', ')}</p>
+ <p>새로고침하기 전에 남겨 둘 결과를 각 화면에서 저장해 주세요.</p>`:''}
+ ${pending?ui.link(pending.url,pending.product+' 열기','plain ws-recover'):''}
+ ${savedCount===6?'<p>여섯 결과를 모두 저장했어요. 이 브라우저의 성장 기록에서 다시 열 수 있어요.</p>':''}
+ </section>`
+}
+function finish(k,s,f,ui,resave){
  const {esc,act,link,icon}=ui,i=s.choice
  return `<div class="rt-brief"><div class="rt-head"><b>다음 주 · ${paths[i]}</b><span>${esc(s.source.owner)}</span></div>
  <h2>${f.actions[i]}</h2>
@@ -90,7 +103,9 @@ function finish(k,s,f,ui){
  </div>
  ${s.checked?`<section class="rt-after" role="status" tabindex="-1"><div class="rt-head"><b>다음 금요일 · 가상 결과</b><span class="rt-pill ${f.next>2?'warn':''}">${f.next>2?'기준 미달':'기준 충족'}</span></div>
  <div class="rt-numbers"><div>4주 차<strong>${f.r.counts[3]}건</strong></div><div>5주 차<strong>${f.next}건</strong></div><div>점검 대상<strong>각 20건</strong></div></div>
- <p>${f.follow}</p>${act('rt:edit','다른 방법으로 다시 해 보기','plain')}</section>`:
+ <p>${f.follow}</p>
+ ${resave?'<p><strong>다음 주 결과도 남기려면 회고를 다시 저장해 주세요.</strong></p>':''}
+ ${act('rt:edit','다른 방법으로 다시 해 보기','plain')}</section>`:
  '<small class="idea-caption">다음 주 결과는 선택한 방법에 따른 가상 예시예요. 메모 내용은 계산에 쓰이지 않아요.</small>'}
  <details class="memo-detail"><summary>그렇게 결정한 근거</summary>
  <div class="rt-trace"><b>실행한 일 · ${labels[s.source.pick]}안</b><p>${esc(s.source.action)}</p>
@@ -104,6 +119,10 @@ function finish(k,s,f,ui){
 }
 export function retroView(k,s,states,saved,current,ui){
  const {act,link,icon}=ui,f=facts(k,s),t=s.step,same=saved&&JSON.stringify(saved)===JSON.stringify(s)
+ const project=t===3?ui.project?.(k):null
+ const pending=same&&s.checked&&project?.unsavedResults[0]
+ const saveLabel=same?'회고 저장 완료':s.checked?'다음 주 결과까지 저장':'회고 저장'
+ const afterSave=pending?link(pending.url,'미저장 '+pending.product+' 열기'):link('records','성장 기록 보기')
  const changed=current.mine&&!sameSource(s.source,current)
  const next=[s.revealed?'주별 기록 확인하기':s.guess<0?'내 예상 고르기':'4주 뒤 결과 열기',s.week!==f.peak?'점검할 주 고르기':s.evidence!==f.truth?'근거 고르기':'다음 행동 정하기',s.choice<0?'다음 시도 고르기':'회고 노트 보기'][t]
  return `<div class="narrow discovery strategy-page rt-page">
@@ -113,13 +132,14 @@ export function retroView(k,s,states,saved,current,ui){
  <div class="idea-heading"><h1>${!t&&s.revealed?'두 기준을 모두 지켰을까요?':h1[t]}</h1></div>
  ${t<3?act('concept:'+concept[t],icon('info',16)+concepts[t],'plain rt-help','aria-haspopup="dialog"'):''}
  ${changed?`<div class="strategy-change"><p>새 결정서가 있어요. 이 회고에는 이전 결정이 남아 있어요.</p>${act('rt:refresh','새 결정서 확인','plain')}</div>`:''}
- ${t===0?(s.revealed?results(s,f,ui):before(s,f,ui)):t===1?audit(s,f,ui):t===2?decide(s,f,ui):finish(k,s,f,ui)}
- ${t===3?resultDock(ui,'rt',same?'회고 저장 완료':'회고 저장',same,saved,
- !s.checked?act('rt:check','다음 주 결과 열기','btn rt-check'):same?link('records','성장 기록 보기'):null):`<div class="idea-bar">${t||s.revealed?act('rt:prev','이전','btn white'):link('priority/'+k,s.source.mine?'결정서':'우선순위','btn white')}
+ ${t===3?projectSummary(project,ui):''}
+ ${t===0?(s.revealed?results(s,f,ui):before(s,f,ui)):t===1?audit(s,f,ui):t===2?decide(s,f,ui):finish(k,s,f,ui,saved?.step===3&&!same)}
+ ${t===3?resultDock(ui,'rt',saveLabel,same,saved,
+ !s.checked?act('rt:check','다음 주 결과 열기','btn rt-check'):same?afterSave:null):`<div class="idea-bar">${t||s.revealed?act('rt:prev','이전','btn white'):link('priority/'+k,s.source.mine?'결정서':'우선순위','btn white')}
  ${act('rt:next',next)}</div>`}
  <div class="idea-storage">
  ${t===3?'':act('rt:save',icon('notebook',16)+(same?'진행 저장 완료':'진행 저장'),'plain')}
- ${t===3&&s.checked&&same?'':link('records','성장 기록 보기','plain')}
+ ${t===3&&s.checked&&same&&!pending?'':link('records','성장 기록 보기','plain')}
  ${saved?act('rt:restore','저장본 불러오기','plain',same?'hidden':''):''}
  ${act('rt:reset:'+k,'처음부터','plain')}</div>
  <small class="idea-caption">가상 실습이에요. 직접 저장한 회고는 이 브라우저에 사례별로 한 장씩 남아요. 결정서 원본과 내 실제 업무 기록은 따로 보관해요.</small>
