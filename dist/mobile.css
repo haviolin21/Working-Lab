@@ -1,0 +1,48 @@
+/* Keep controls usable when a narrow display and enlarged text coincide. */
+@media (max-width: 760px) {
+  #header,main {container-type:inline-size}
+  #header .shell.nav {
+    height:auto; min-height:64px; flex-wrap:wrap; gap:4px 10px; padding-block:6px;
+  }
+  #header .nav.practice {min-height:54px}
+  #header .checklink, #header .nav.practice .plain {flex:none;margin-inline-start:auto}
+  #header .brand {max-width:100%}
+  .rp-page .plain,.rp-switch button,.rp-page summary,.iq-page .plain {min-height:44px}
+  .rp-own label:focus-visible,.rp-note:focus-visible,.iq-field:focus-visible {
+    outline:3px solid var(--blue);outline-offset:4px;border-radius:5px
+  }
+  .iq-flag {scroll-margin-block-start:min(8vh,65px)}
+  .iq-help {margin-top:16px}
+  .iq-help .iq-hint {margin:0}
+  .iq-help .iq-learn {margin-top:8px}
+  .iq-tools .plain,.rp-tools .plain {white-space:normal}
+  body :is(textarea,input[type=text],input[type=search]) {font-size:max(16px,1rem)}
+  main :is(textarea,input[type=text],input[type=search]) {scroll-margin-block:12px}
+  /* Text-relative layout changes leave the default phone layout intact. */
+  @container (max-width: 18.5rem) {
+    #header .nav nav {grid-template-columns:0.8fr 1.42fr repeat(3,1fr);gap:0}
+    #header .nav nav a {font-size:.88rem;line-height:1.2;padding:0}
+    .mt-page .ab-steps,.ab-page .ab-steps {grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 5px}
+    .mt-page .ab-steps li,.ab-page .ab-steps li {white-space:normal;word-break:keep-all;overflow-wrap:anywhere}
+    .rp-tabs {grid-template-columns:repeat(2,minmax(0,1fr))}
+    .rp-tabs button {flex-direction:row;flex-wrap:wrap;gap:6px}
+    .rp-tabs span,.rp-statement>span:first-child {width:1.4em;height:1.4em}
+    .rp-chart,.rp-chart .rp-bar {min-width:0}
+    .rp-chart .rp-bar {grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}
+    .rp-chart .rp-bar>i {grid-column:1/-1;grid-row:2}
+    .rp-bar b {overflow-wrap:anywhere}
+    .rp-controls,.rp-tools,.rp-switch,.iq-bottom,.iq-tools,.iq-head {flex-wrap:wrap}
+    .rp-controls .btn,.iq-bottom .btn {flex:1 0 100%;width:100%;white-space:normal}
+    .iq-flag {flex-wrap:wrap;align-items:flex-start}
+    .iq-flag>strong {margin-left:auto}
+    .iq-flag span {flex:1 0 65%}
+    .iq-numbers {grid-template-columns:1fr}
+    .iq-steps {grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    .quick-page .q-top {flex-wrap:wrap;height:auto;gap:0 12px}
+    .quick-page .q-maths>div {grid-template-columns:1fr auto}
+    .quick-page .q-maths>div span {grid-area:2 / 1 / auto / -1}
+    .quick-page .q-maths>div .q-bar {grid-row:3}
+    .quick-page .q-facts {grid-template-columns:1fr}
+    .quick-page .q-facts>div {display:flex;align-items:center;justify-content:space-between;gap:6px}
+  }
+}

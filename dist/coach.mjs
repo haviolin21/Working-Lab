@@ -80,10 +80,20 @@ function inspectionTopic(text){
  return /오검수|상품검수|검수(?:를|의|에|과정|업무)?자동화|자동검수|검수(?:처리)?(?:시간|속도|효율|정확도|기준|품질|인력)|오승인|오반려/.test(q)||
   /검수/.test(q)&&/상품|자동화|재검토|라벨|옵션|품질/.test(q)
 }
+function supportStaffing(title,reason){
+ const q=title.replace(/\s+/g,''),why=reason.replace(/\s+/g,'')
+ if(/(?:심리|진로|학부모|학생|진학|인사|법률|의료|취업)상담/.test(q))return false
+ const staffing=/배치|근무표|교대|증원|인원|인력|충원|늘릴|줄일|추가|한명|몇명|옮길/.test(q)
+ if(!staffing)return false
+ if(/상담원|고객센터|콜센터|고객상담|고객문의/.test(q))return true
+ return /상담/.test(q)&&/문의|응대|콜센터|고객센터|전화량/.test(why)
+}
 export function coach(title,reason,override,topic,manualFocus){
  const guess=domain(title)||'general'
  const kind=signal(reason)
- const inferred=inspectionTopic(title+' '+reason)?'inspection':guess==='general'&&kind!=='general'?domain(reason):guess
+ let inferred=guess==='general'&&kind!=='general'?domain(reason):guess
+ if(inspectionTopic(title+' '+reason))inferred='inspection'
+ else if(supportStaffing(title,reason))inferred='review'
  const key=Object.hasOwn(labels,override)?override:inferred
  const choices=perspectives[key]
  const suggested=kind==='cause'?1:({startup:'behavior',lesson:'economics',review:'load'})[key]===kind?2:0

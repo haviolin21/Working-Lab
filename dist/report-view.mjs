@@ -1,3 +1,4 @@
+import {draftHint} from './decision-review.mjs'
 import {firstSteps} from './first-steps.mjs'
 import {reportCase,reports,completed} from './reports.mjs'
 import {topics} from './report-concepts.mjs'
@@ -56,7 +57,7 @@ function exercise(r,s,mode,ui){
  }).join('')
  const explanation=`<section class="rp-explain" tabindex="-1" role="status"><div class="rp-small">${icon('book',17)} ${topic.name} · 수정할 문장이에요</div>
   <p>${p.why}</p><div class="rp-fix"><b>이렇게 고쳐 쓸 수 있어요</b><p>${p.revision}</p></div>
-  <details class="rp-own" ${s.edits[s.index]?'open':''}><summary>내 문장으로 직접 고치기 · 선택</summary><label>보고서에 넣을 문장<textarea data-rp-note maxlength="260" rows="3" placeholder="자료에서 확인한 사실과 아직 모르는 점을 구분해 보세요.">${esc(s.edits[s.index])}</textarea></label><p>작성한 문장을 검토본에 반영해요. 비워 두면 위 예시를 사용해요.</p></details>
+  <details class="rp-own" ${s.edits[s.index]?'open':''}><summary>내 문장으로 직접 고치기 · 선택</summary><label tabindex="-1">보고서에 넣을 문장<textarea data-rp-note maxlength="260" rows="3" placeholder="자료에서 확인한 사실과 아직 모르는 점을 구분해 보세요.">${esc(s.edits[s.index])}</textarea></label><p>작성한 문장을 검토본에 반영해요. 비워 두면 위 예시를 사용해요.</p></details>
   <details><summary>근거와 계산 과정 보기</summary><p>${p.math}</p></details>
   ${link('concepts/'+p.id,topic.name+' 더 알아보기','plain')}</section>`
  const retry=`<div class="rp-retry" role="status"><b>자료와 맞는 문장이에요. 다른 문장을 찾아보세요.</b><p>${p.hint}</p>${act('rp:explain','수정할 문장과 해설 보기','plain')}</div>`
@@ -88,7 +89,7 @@ function compiled(r,s,ui,archive,saved,states){
  <h2>${r.ask}</h2>
  ${read?`<p class="rp-decision"><b>내 제안</b> ${r.actions[s.choice]}</p>`:`<div class="rp-lines">${r.actions.map((choice,i)=>act('rp:action:'+i,`<span>${'ABC'[i]}</span><span>${choice}</span>`,'rp-statement','aria-pressed="'+(i===s.choice)+'"')).join('')}</div>`}
  <div id="rp-action">${picked?`<div class="rp-advice ${ok?'':'caution'}" role="status"><b>${ok?'자료에서 다음 행동까지 잘 연결했어요.':'팀에 제안하기 전에'}</b><p>${r.feedback[s.choice]}</p></div>`:''}</div>
- ${read?s.note.trim()?'<p class="rp-memo"><b>내 검토 메모</b> '+esc(s.note.trim())+'</p>':'':`<label class="rp-note">내 검토 메모 <small>선택 사항</small><textarea data-rp-note maxlength="400" rows="3" placeholder="처음에는 어떻게 생각했고, 어떤 자료를 본 뒤 판단이 달라졌나요?">${esc(s.note)}</textarea></label>`}
+ ${read?s.note.trim()?'<p class="rp-memo"><b>내 검토 메모</b> '+esc(s.note.trim())+'</p>':'':`<label class="rp-note" tabindex="-1">내 검토 메모 <small>선택 사항</small><textarea data-rp-note maxlength="400" rows="3" placeholder="처음에는 어떻게 생각했고, 어떤 자료를 본 뒤 판단이 달라졌나요?">${esc(s.note)}</textarea></label>`}
  <div class="rp-row rp-controls">
  ${read?link('records','성장 기록 보기','btn white'):act('rp:part:2','이전 문단','btn white')}
  ${read?act('rp:copy',icon('notebook',17)+' 검토본 복사','btn'):act('rp:finish','검토본 저장','btn',picked?'':'disabled')}</div>
@@ -107,6 +108,6 @@ export function reportView(ui,states,r,s,mode,archive,saved,clean){
  ${archive?'':`<div class="rp-tabs" role="group" aria-label="검토 순서">${[...r.sections.map(p=>p.title),'검토본'].map((t,i)=>act('rp:part:'+i,
   `<span>${s.applied[i]?icon('tick',16):i+1}</span>${t}`,'',`${i===s.index?'aria-current="step"':''} ${i===3&&completed(s)!==3?'disabled':''}`)).join('')}</div>`}
  ${summary?compiled(r,s,ui,archive,saved,states):exercise(r,s,mode,ui)}
- ${archive?'':`<div class="rp-row rp-tools">${read?'<span>성장 기록에 저장됨</span>':act('rp:save',clean?'진도 저장됨':'진행 저장','plain',clean?'disabled':'')}${act('rp:reset','처음부터 다시','plain')}</div>
- ${read?'':'<p class="rp-foot">진행 저장을 누르면 이 브라우저에서 이어갈 수 있어요. 저장 전에는 새로고침하면 변경 내용이 사라져요.</p>'}`}</div>`
+ ${archive?'':`<div class="rp-row rp-tools">${read?'<span>성장 기록에 저장됨</span>':act('rp:save',clean?'진행 저장됨':'진행 저장','plain',clean?'disabled':'')}${act('rp:reset','처음부터 다시','plain')}</div>
+ ${read?'':`<p class="rp-foot" data-draft-hint>${draftHint(clean)}</p>`}`}</div>`
 }

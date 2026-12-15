@@ -414,7 +414,7 @@ function previousAnswers(key,field,s,inline=false){
  if(!earlier.length)return ''
  const body=earlier.map(j=>`<div class="prior-answer"><b>${j===s.attempts?.[field]?'첫 선택':'다른 선택'} · ${q.options[j]}</b>
  ${field==='question'?`<p>민지의 답변 · ${steps[1].replies[j]}</p>`:''}
- <p>${explanation(q,j)}</p></div>`).join('')
+ ${Array.isArray(q.why)?`<p>${explanation(q,j)}</p>`:''}</div>`).join('')
  return inline?`<details class="tried-options"><summary>이전에 고른 답과 해설 비교하기</summary>${body}</details>`:body
 }
 function quizBlock(key,field,s,mode='pick'){
@@ -530,19 +530,29 @@ function explanation(q,j){
  return Array.isArray(q.why)?q.why[j]:q.why
 }
 function statusLabel(e){return !e.ok?(e.advice?'추천과 비교':'다시 보기'):e.repaired?'다시 풀어 확인':e.advice?'추천과 일치':'첫 답 정답'}
-function answerLog(key,s){
- const ev=evidence(key,s)
+function reviewItems(key,s){
+ return evidence(key,s).filter(e=>!e.advice&&(e.repaired||!e.ok))
+}
+function reviewLink(key,s){
+ const items=reviewItems(key,s)
+ if(!items.length)return ''
+ const label=items.every(e=>e.repaired)?'다시 풀어 맞힌':'다시 살펴볼'
+ return act('openCorrections',label+' '+items.length+'문제 보기 '+icon('arrow',17),'plain review-shortcut','aria-haspopup="dialog"')
+}
+function answerLog(key,s,focused=false){
+ const ev=focused?reviewItems(key,s):evidence(key,s)
  if(!ev.length)return ''
  return `<div class="skill-list">${ev.map(e=>{
   const q=books[key][e.field],v=s[e.field]
-  return `<details><summary><span>${q.topic}</span><b class="tag ${e.ok?'good':'again'}">${s.revisited?.[e.field]?'복습 완료':statusLabel(e)}</b></summary>
+  const label=e.ok&&!e.advice&&!Number.isInteger(s.attempts?.[e.field])?'정답':statusLabel(e)
+  return `<details${focused?' open':''}><summary><span>${q.topic}</span><b class="tag ${e.ok?'good':'again'}">${s.revisited?.[e.field]?'복습 완료':label}</b></summary>
    ${s.usedHints?.[e.field]||s.revealed?.[e.field]?`<small>${[s.usedHints?.[e.field]?'힌트 사용':'',s.revealed?.[e.field]?'해설 확인':''].filter(Boolean).join(' · ')}</small>`:''}
    <p>${q.ask}</p>${previousAnswers(key,e.field,s)}
    <p><b>내 선택</b> ${esc(q.options[v])}</p>
    ${!e.ok?`<p><b>${e.advice?'추천 판단':'정답'}</b> ${q.options[q.right]}</p>`:''}
    ${e.field==='question'?`<p>민지의 답변 · ${steps[1].replies[v]}</p>`:''}
    <p>${explanation(q,v)}</p>
-   ${act('retryOne:'+e.field+':'+key,'이 문제만 다시 풀기','plain')}</details>`
+   ${focused?'':act('retryOne:'+e.field+':'+key,'이 문제만 다시 풀기','plain')}</details>`
  }).join('')}</div>`
 }
 function progressNote(key,s){
@@ -595,7 +605,7 @@ function complete(key,s){
  return `<div class="narrow course"><article class="panel ending">
  ${kicker(icon('tick',19)+c.name+(s.short?' 실전 완료':' 연습 완료'))}
  ${title(summarizeDecision(key,d))}
- ${contrast(key,d)}
+ ${contrast(key,d,reviewLink(key,s))}
  <details class="explain-result"><summary>결과 해설과 다음에 할 일 보기</summary>${decisionReport(key,s,ui,true)}</details>
  <section class="studied"><h3>이번에 다룬 개념</h3><div class="pills">${learned(key,s,takeawayId(key,s)).map(id=>act('concept:'+id,lessons[id].name,'pill')).join('')}</div>
  ${s.logged?(s.memo?`<p>${esc(s.memo)}</p>`:''):fields('memo','판단을 바꾸거나 유지한 이유 <small>선택</small>','어떤 사실이 내 결정에 가장 큰 영향을 줬나요?','area',s,260)}</section>
@@ -857,7 +867,7 @@ function analyseWork(){
  const hint=work.courseHintCleared?undefined:work.course
  const infer=coach(work.title,work.reason,hint,work.topic)
  const picked=work.override||work.manualFocus!=null
- if(picked&&work.textChanged&&infer.inferred!==work.previousTopic&&infer.inferred!==work.override){
+ if(picked&&work.textChanged&&infer.inferred!=='general'&&infer.inferred!==work.previousTopic&&infer.inferred!==work.override){
   work.override=undefined;work.manualFocus=undefined
   work.topicNotice='입력한 내용의 주제가 달라져 '+labels[infer.inferred]+' 질문을 추천했어요. 아래에서 주제를 다시 고를 수 있어요.'
  }
@@ -882,6 +892,7 @@ function coachCard(){
  const concept=coachConcepts[r.key][r.focus]
  const selected=work.override||work.manualFocus!=null||work.topic!=null
  const inspection=r.key==='inspection'
+ const ambiguous=r.key==='general'&&!selected
  const focuses=`<div class="pills" role="group" aria-label="확인할 항목">${r.choices.map((_,i)=>focusButton(r,i)).join(' ')}</div>`
  return `<section class="coaching work-coach" id="coaching" tabindex="-1">
  ${kicker(icon('star',18)+'AI 피드백 · '+labels[r.key])}
@@ -893,7 +904,7 @@ function coachCard(){
  <div class="coach-links">${act('concept:'+concept,icon('book',18)+lessons[concept].name+' 예시로 이해하기','plain advice-meaning')}
  ${inspection?link('inspection','상품 검수 사례에서 연습하기 '+icon('arrow',16),'plain'):''}</div>
  <div class="coach-question"><span>${work.suggestion}</span>${act('suggest','추천 행동 넣기','pill')}</div>
- <details><summary>${inspection?'다른 주제 고르기':'주제나 확인할 항목 바꾸기'}</summary>
+ <details${ambiguous?' open':''}><summary>${ambiguous?'어떤 주제에 가까운가요?':inspection?'다른 주제 고르기':'주제나 확인할 항목 바꾸기'}</summary>
  <div class="pills">${Object.keys(labels).map(k=>act('domain:'+k,labels[k],'pill',`aria-pressed="${k===r.key}"`)).join('')}</div>
  ${inspection?'':'<h3>무엇을 더 살펴볼까요?</h3>'+focuses}
  </details></section>`
@@ -1042,6 +1053,8 @@ function changePage(){
  }
  render(true)
  if(!modal.open&&story!=='saved'){
+  if(area==='reports')reportLab.returnToAnswer()
+  if(area==='inspection')inspection.returnToAnswer()
   if(area==='meeting')meetingLab.returnToAnswer()
   if(area==='experiment')experimentLab.returnToAnswer()
  }
@@ -1399,6 +1412,9 @@ document.addEventListener('click',e=>{
    modal.close();render(false);notify('복습을 저장했어요. 처음 답은 그대로 남아요.')
   })
   return
+ }
+ if(a==='openCorrections'&&s?.complete){
+  return popup('내 답이 달라진 이유',answerLog(key,s,true)+act('close','결과로 돌아가기','btn white'))
  }
  if(a==='retryOne'){
   const item=drills(records).find(x=>x.key===i&&x.field===b)

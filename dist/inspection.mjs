@@ -82,8 +82,11 @@ export function recommendation(s){
  if(!x.eligible)return excess(x)+'. 재검토 기준으로 돌아가 어느 묶음에서 더 적은 시간으로 오류를 줄일 수 있는지 비교해 보세요.'
  return '두 기준을 모두 지켰어요. 기존보다 '+(human.minutes-x.minutes)+'분을 아끼면서 오류 통과는 '+x.missed+'건이에요. 새 상품에서도 같은 결과가 나오는지 소규모로 확인해 보세요.'
 }
+export function proposalOutcome(s){
+ return s.final===0?machine:s.final===2?human:replay(s.mask)
+}
 export function report(s){
- const x=replay(s.mask),actual=s.final===0?machine:s.final===2?human:x
+ const x=replay(s.mask),actual=proposalOutcome(s)
  return [
   '상품 검수와 자동화 · 가상 검수 1,000건',
   '첫 판단 · '+options[s.first],

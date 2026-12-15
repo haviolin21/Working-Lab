@@ -1,5 +1,6 @@
+import {draftHint} from './decision-review.mjs'
 import {firstSteps} from './first-steps.mjs'
-import {inspectionCase as item,stages,options,samples,actions,flags,checks,human,machine,goal,accuracy,replay,excess,recommendation} from './inspection.mjs'
+import {inspectionCase as item,stages,options,samples,actions,flags,checks,human,machine,goal,accuracy,replay,excess,recommendation,proposalOutcome} from './inspection.mjs'
 
 // The shoe and label belong to one listing. Keep the actual size as selectable text.
 function shoe(){
@@ -92,9 +93,12 @@ function simulate(s,a,esc,link){
  <h2>재검토할 상품을 선택하세요 <small>여러 개 선택 가능</small></h2>
  <div class="iq-flags">${flags.map((f,i)=>a('flag:'+i,`<i aria-hidden="true">${s.mask&(1<<i)?'✓':''}</i><span><b>${f.name}</b><small>${f.example}</small></span><strong>${f.count}건</strong>`,'iq-flag','aria-pressed="'+!!(s.mask&(1<<i))+'"')).join('')}</div>
  <div id="iq-results" aria-live="polite" aria-atomic="true">${results(s.mask)}</div>
+ <p class="iq-sub">기준을 넘었다면 다음 단계에서 보류하거나 다른 방식을 제안할 수 있어요.</p>`
+}
+function reviewHelp(s,link){
+ return `<div class="iq-help">
  ${hint(s,'선택하면 숫자가 왜 바뀌나요?','서로 겹치지 않는 세 묶음을 미리 재검토한 가상 결과예요. 1건마다 1분이 더 들어요. 각 묶음에서 추가로 바로잡은 수만큼 자동 검수의 실수가 줄어요.<br>'+flags.map(f=>'<strong>'+f.name+'</strong> · 오류 통과 '+f.missed+'건, 정상 차단 '+f.blocked+'건 감소').join('<br>'))}
- <p class="iq-sub">기준을 못 맞춰도 다음 단계에서 도입을 보류하거나 다른 방법을 제안할 수 있어요.</p>
- ${link('concepts/recheck','재검토 기준 더 알아보기','plain iq-learn')}`
+ ${link('concepts/recheck','재검토 기준 더 알아보기','plain iq-learn')}</div>`
 }
 function decide(s,a,esc){
  const x=replay(s.mask)
@@ -107,11 +111,11 @@ function decide(s,a,esc){
  <h2>어떤 결과가 나오면 결정을 다시 검토할까요?</h2>
  ${answers(a,'check',checks.map(c=>c[0]),s.check)}
  ${s.check>=0?msg('점검 기준',checks[s.check][1],s.check===0):''}
- <label class="iq-field">팀에 전할 이유 <small>선택 사항</small>
+ <label class="iq-field" tabindex="-1">팀에 전할 이유 <small>선택 사항</small>
  <textarea rows="3" maxlength="360" data-iq-note placeholder="예) 검수 시간은 줄었지만, 잘못된 상품을 고객이 볼 위험이 있어요.">${esc(s.reason)}</textarea></label>`
 }
 function summary(s,a,esc,link){
- const x=replay(s.mask),chosen=s.final===0?machine:s.final===2?human:x
+ const x=replay(s.mask),chosen=proposalOutcome(s)
  const quiz=['3건이면 4건보다 적으니 계속한다','같은 규모로 환산하면 기준을 넘으니 확대를 멈추고 확인한다','작업 시간이 줄었으니 확대한다']
  return `<h1>나의 검수 결정서</h1><p>처음 판단을 ${s.first===s.final?'유지했어요':'바꿨어요'}. 같은 정확도 안에 어떤 실수가 숨어 있는지 살펴봤어요.</p>
  <dl class="iq-report">
@@ -149,5 +153,6 @@ export function inspectionView(s,ui,saved,archived=false){
  ${end?link('cases','사례 탐색','plain'):a('save',saved?'진행 저장됨':'진행 저장','plain',saved?'disabled':'')}
  ${archived?'':a('reset','처음부터 다시','plain')}
  </div>
- <p class="iq-sub">${archived?'저장한 최종 제안이에요.':end?saved?'이 브라우저의 성장 기록에 저장했어요.':'결정서는 이 브라우저에 한 장씩 저장돼요.':'진행 저장을 누르면 이 브라우저에서 이어갈 수 있어요. 저장 전에는 새로고침하면 사라져요.'}</p></div>`
+ <p class="iq-sub" ${end?'':'data-draft-hint'}>${archived?'저장한 최종 제안이에요.':end?saved?'이 브라우저의 성장 기록에 저장했어요.':'결정서는 이 브라우저에 한 장씩 저장돼요.':draftHint(saved)}</p>
+ ${s.step===3?reviewHelp(s,link):''}</div>`
 }

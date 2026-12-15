@@ -145,3 +145,5 @@ html{scroll-padding-block:20px 112px}
 .try-example summary{padding:14px 16px;color:var(--blue);font-weight:640}
 .try-example .sandbox-viz{border:0;padding-top:0;margin:0}
 @media(max-width:520px){.viz-line{grid-template-columns:4.3em minmax(0,1fr) 4.5em}.sandbox-viz .row{flex-wrap:wrap}.sandbox-viz .plain{min-height:44px}}
+.shift-compare .review-shortcut{display:flex;width:100%;min-height:44px;align-items:center;justify-content:space-between;gap:6px;padding:10px 14px;background:#eaf6ef;color:var(--deep);border-radius:10px;text-align:left;font-weight:650}
+.review-shortcut svg{flex-shrink:0}

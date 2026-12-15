@@ -36,7 +36,8 @@ async function lab(seed=[],initialRoute='discovery'){
   return view()
  }
  const write=(kind,key,value)=>{
-  assert.ok(view().includes('data-'+kind.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+'="'+key+'"'),kind+'/'+key)
+  const attr='data-'+kind.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())
+  assert.ok(view().includes(attr+'="'+key+'"')||key===''&&view().includes(attr+' '),kind+'/'+key)
   handlers.input({target:{dataset:{[kind]:key},value}})
  }
  await import('../dist/app.js?practice='+(++run))
@@ -2347,4 +2348,161 @@ test('WL-07·08 · 쿠폰 두 문제에서 해설 다음에 바로 재시도하�
  for(const cmd of 'pick:unit:1 advance pick:test:1 advance advance pick:exp:2 advance pick:outcome:1 advance pick:final:0 pick:ground:0 advance pick:transfer:0 advance lab:choice:0 advance lab:reason:2 lab:probe:1 advance lab:revise:2 advance'.split(' '))a.click(cmd)
  assert.match(a.view(),/첫 답 정답 3개 · 다시 풀어 맞힌 문제 2개 · 답과 해설 보기.*추천 판단 2개/s)
  assert.equal(a.store.size,0)
+})
+
+test('WL-09·10 · 결과 비교 직후 이전 답만 복습하고 닫으면 기존 결과와 점수가 유지된다',async()=>{
+ for(const picks of [[1],[2],[1,2],[]]){
+  const a=await lab()
+  a.follow('try');a.click('quick:pick:1');a.follow('try/visitors')
+  for(const pick of picks){a.click('quick:conversion:'+pick);a.click('quick:retry:conversion')}
+  a.click('quick:conversion:0');a.follow('try/mix');a.click('quick:mixCheck:0')
+  a.follow('try/summary');a.click('quick:review:2');a.click('quick:continue')
+  for(const cmd of 'pick:unit:1 advance pick:test:1 advance advance pick:exp:2 advance pick:outcome:1 advance pick:final:0 pick:ground:0 advance pick:transfer:0 advance lab:choice:0 advance lab:reason:2 lab:probe:1 advance lab:revise:2 advance'.split(' '))a.click(cmd)
+  const before=a.view()
+  if(!picks.length){assert.doesNotMatch(before,/openCorrections/);continue}
+  assert.match(before,/class="paired".*다시 풀어 맞힌 1문제 보기.*처음 고른 근거/s)
+  const focus=a.click('openCorrections')
+  for(const html of [before,focus]){
+   assert.equal(html.includes('5명은 지난주 비율'),picks.includes(1))
+   assert.equal(html.includes('6명은 이번 주 구매자'),picks.includes(2))
+   assert.equal(html.split('600명 ÷ 15,000명 × 100').length,2)
+  }
+  assert.doesNotMatch(focus,/고객 구성|추천 판단|retryOne/)
+  assert.match(focus,/details open.*구매전환율.*결과로 돌아가기/s)
+  assert.equal(a.click('close'),before)
+  assert.equal(a.store.size,0)
+ }
+})
+
+test('WL-14 · 보고서와 검수는 사전·홈과 저장본에서 마지막 답 또는 작성 레이블로 돌아간다',async()=>{
+ const a=await lab(),seen=[]
+ function track(){
+  const query=document.querySelector
+  document.querySelector=sel=>query(sel)||(['.rp-own label','[data-do="rp:pick:2"]','[data-do="iq:first:1"]','.iq-flag[aria-pressed="true"]','.iq-field'].includes(sel)?{focus(){seen.push(sel)},scrollIntoView({block}){assert.equal(block,sel.startsWith('.iq-flag')?'start':'center')}}:null)
+ }
+ track()
+ a.follow('reports/ops');a.click('rp:pick:2');a.follow('concepts/baseRate');a.follow('reports/ops')
+ assert.equal(seen.at(-1),'[data-do="rp:pick:2"]')
+ a.write('rpNote','','같은 주문 수로 비교했어요.')
+ assert.doesNotMatch(a.click('rp:save'),/진행 저장을 누르면/)
+ a.follow('home');assert.match(a.follow('reports/ops'),/같은 주문 수로 비교했어요/)
+ assert.equal(seen.at(-1),'.rp-own label')
+ a.follow('inspection');a.click('iq:first:1')
+ a.follow('home');a.follow('inspection')
+ assert.equal(seen.at(-1),'[data-do="iq:first:1"]')
+ for(const op of ['next','sample:1','next','sample:0','next','sample:2','next','quality:1','next','flag:1','save'])a.click('iq:'+op)
+ assert.doesNotMatch(a.view(),/진행 저장을 누르면/)
+ a.follow('concepts/recheck');a.follow('inspection')
+ assert.equal(seen.at(-1),'.iq-flag[aria-pressed="true"]')
+ a.click('iq:next');a.click('iq:final:0');a.click('iq:check:0')
+ a.write('iqNote','','시험에서 확인한 가상 문장')
+ a.click('iq:save')
+ const b=await lab(a.store)
+ track()
+ assert.match(b.follow('reports/ops'),/진행 저장됨/)
+ assert.equal(seen.at(-1),'.rp-own label')
+ assert.match(b.follow('inspection/draft'),/시험에서 확인한 가상 문장/)
+ assert.equal(seen.at(-1),'.iq-field')
+ assert.deepEqual(b.store,a.store)
+})
+test('WL-15 · 검수 목록은 시험한 방식과 최종 제안을 구분하고 개인 근거를 노출하지 않는다',async()=>{
+ for(const [choice,flags,expected] of [[0,[0,1],/기준 초과.*오류 통과 16건 · 허용 4건/s],[1,[0,1],/기준 이내.*오류 통과 4건 · 허용 4건/s],[1,[0,1,2],/재검토 한도 80건 초과/],[2,[],/기준 이내.*오류 통과 4건 · 허용 4건/s]]){
+  const a=await lab()
+  a.follow('inspection')
+  for(const op of ['first:0','next','sample:1','next','sample:0','next','sample:2','next','quality:1','next',...flags.map(n=>'flag:'+n),'next','final:'+choice,'check:0'])a.click('iq:'+op)
+  a.write('iqNote','','목록에서 숨길 근거')
+  a.click('iq:next');a.click('iq:save')
+  const list=a.follow('records')
+  assert.match(list,expected)
+  if(choice===0)assert.match(list,/오류 통과 기준 초과<\/b><br>오류 통과 16건 · 허용 4건/)
+  assert.doesNotMatch(list,/목록에서 숨길 근거/)
+  assert.match(a.follow('inspection/report'),/목록에서 숨길 근거/)
+ }
+})
+test('WL-15 · 저장할 수 없을 때 보고서와 검수 모두 새 답을 저장된 것처럼 표시하지 않는다',async()=>{
+ for(const [route,pick,save] of [['reports/ops','rp:pick:2','rp:save'],['inspection','iq:first:1','iq:save']]){
+  const a=await lab()
+  a.follow(route);a.click(pick)
+  globalThis.localStorage.setItem=()=>{throw Error('no space')}
+  const view=a.click(save)
+  assert.doesNotMatch(view,/진행 저장됨|이 브라우저에 저장했어요/)
+  assert.match(view,/aria-pressed="true"/)
+  assert.equal(a.store.size,0)
+ }
+})
+
+test('WL-16 · 상담 인력 표현과 다른 종류의 상담 및 업무를 구분한다',async()=>{
+ const {coach}=await import('../dist/coach.mjs')
+ const reason='전체 문의는 줄었지만 오전 대기가 늘었습니다.'
+ for(const title of ['다음 주 상담 인원을 줄여도 될까요?','오전에 상담 인원을 늘릴까요?','고객센터 오전 인력을 늘릴까요?','아침에 상담사를 한 명 추가할까요?','오전 상담원을 한 명 더 배치할까요?','오전 상담을 한 명 더 배치할까요?','상담원 근무표를 조정할까요?']){
+  assert.equal(coach(title,reason).key,'review',title)
+  assert.equal(coach(title,reason,'lesson').key,'lesson')
+ }
+ for(const title of ['심리 상담을 신청할까요?','진로 상담 일정을 옮길까요?','인사 상담을 받을까요?','오전에 학생 상담을 더 배치할까요?','쿠폰을 더 줄까요?','근무자를 한 명 옮길까요?','오후 한 명을 오전으로 옮길까요?']){
+  assert.notEqual(coach(title,reason).key,'review',title)
+ }
+})
+test('WL-16 · 주제가 모호하면 선택지를 펼치고 직접 고른 주제와 행동은 유지한다',async()=>{
+ const a=await lab()
+ a.follow('check');a.click('custom')
+ a.write('field','title','오후 한 명을 오전으로 옮길까요?')
+ a.write('field','reason','전체 문의는 줄었지만 오전 대기가 늘었습니다.')
+ assert.match(a.click('analyse'),/<details open><summary>어떤 주제에 가까운가요/)
+ a.click('domain:review');a.click('focus:2')
+ a.write('field','action','주말 오전 대기 건수를 확인해요.')
+ a.write('field','title','상담원 근무표를 조정할까요?')
+ assert.match(a.click('analyse'),/직접 선택 · 반복 문의/)
+ a.write('field','title','오후 한 명을 오전으로 옮길까요?')
+ assert.match(a.click('analyse'),/AI 피드백 · 고객 상담/)
+ a.follow('home')
+ assert.match(a.follow('check'),/직접 선택 · 반복 문의/)
+ assert.match(a.click('autoCoach'),/AI 피드백 · 일반 업무/)
+ assert.match(a.view(),/주말 오전 대기 건수를 확인해요/)
+})
+
+test('WL-17 · 재검토 결과 다음에 제안과 저장을 두고 계산 설명을 이어서 제공한다',async()=>{
+ const a=await lab()
+ a.follow('inspection')
+ for(const op of ['first:0','next','sample:1','next','sample:0','next','sample:2','next','quality:1','next','flag:1','save'])a.click('iq:'+op)
+ function checkOrder(view){
+  assert.match(view,/data-do="iq:flag:1"[^>]*aria-pressed="true"/)
+  const order=['id="iq-results"','data-do="iq:next"','data-do="iq:save"','선택하면 숫자가 왜 바뀌나요?','재검토 기준 더 알아보기']
+  let prev=-1
+  for(const marker of order){
+   const at=view.indexOf(marker)
+   assert.ok(at>prev,marker)
+   prev=at
+  }
+ }
+ checkOrder(a.view())
+ a.click('iq:next')
+ checkOrder(a.click('iq:back'))
+ const b=await lab(a.store)
+ checkOrder(b.follow('inspection'))
+})
+
+test('WL-18 · 새로고침 후 가려진 답과 검수 위치를 복구하며 다른 곳으로 옮긴 초점을 빼앗지 않는다',async()=>{
+ const {revisitChoice}=await import('../dist/decision-review.mjs')
+ const before=[globalThis.window,globalThis.document]
+ try{
+  for(const mode of ['below','above','visible','flag','moved','removed']){
+   const seen=[]
+   let show
+   const el={
+    isConnected:mode!=='removed',
+    focus(){document.activeElement=el},
+    scrollIntoView({block}){seen.push(block)},
+    getBoundingClientRect(){return mode==='flag'?{top:600,bottom:673}:mode==='visible'?{top:81,bottom:154}:mode==='above'?{top:-20,bottom:40}:{top:1398,bottom:1531}}
+   }
+   globalThis.document={readyState:'interactive',querySelector:()=>el}
+   globalThis.window={innerHeight:932,requestAnimationFrame:cb=>cb(),addEventListener:(name,cb,opt)=>{
+    assert.equal(name,'pageshow');assert.equal(opt.once,true);show=cb
+   }}
+   const align=mode==='flag'?'start':'center'
+   revisitChoice('label',align)
+   if(mode==='moved')document.activeElement={}
+   show()
+   assert.deepEqual(seen,['below','above','flag'].includes(mode)?[align,align]:[align],mode)
+  }
+ }finally{[globalThis.window,globalThis.document]=before}
 })

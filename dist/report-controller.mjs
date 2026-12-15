@@ -1,3 +1,4 @@
+import {revisitChoice,updateDraftHint} from './decision-review.mjs'
 import {progressFor} from './progress.mjs'
 import {reports,findReport,emptyReport,completed,finished,restore,advance,asText,storageKey} from './reports.mjs'
 import {evidence} from './report-figures.mjs'
@@ -59,8 +60,9 @@ export function reportPractice({ui,render,notify,confirmBox,modal,popup}){
   progress.touch(storageKey+':'+active.id)
   if(s.index===3)s.note=t.value.slice(0,400)
   else s.edits[s.index]=t.value.slice(0,260)
+  updateDraftHint(same(v.live,v.draft))
   const save=document.querySelector('[data-do="rp:save"]')
-  if(save){save.disabled=same(v.live,v.draft);save.textContent=save.disabled?'진도 저장됨':'진행 저장'}
+  if(save){save.disabled=same(v.live,v.draft);save.textContent=save.disabled?'진행 저장됨':'진행 저장'}
  }
  function remove(key,id){
   const r=findReport(id)
@@ -134,6 +136,17 @@ export function reportPractice({ui,render,notify,confirmBox,modal,popup}){
    }
   }
  }
+ function returnToAnswer(){
+  const v=lookup(active)
+  if(!v||archive||!v.editing&&same(v.live,v.final))return
+  const s=v.live,i=s.index
+  if(i===3){
+   if(s.note)return revisitChoice('.rp-note')
+   if(s.choice>=0)revisitChoice('[data-do="rp:action:'+s.choice+'"]')
+  }else if(s.picks[i]===active.sections[i].issue&&s.edits[i]){
+   revisitChoice('.rp-own label')
+  }else if(s.picks[i]>=0)revisitChoice('[data-do="rp:pick:'+s.picks[i]+'"]')
+ }
  function pending(){
   return reports.map((r,i)=>{
    const v=sessions[i],s=v.live
@@ -143,5 +156,5 @@ export function reportPractice({ui,render,notify,confirmBox,modal,popup}){
   }).filter(Boolean).sort((a,b)=>b.touched-a.touched)
  }
  const resume=()=>pending()[0]
- return {page,records,resume,pending,click,input,status,hasNotes}
+ return {page,records,resume,pending,click,input,status,hasNotes,returnToAnswer}
 }

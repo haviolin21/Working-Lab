@@ -34,10 +34,23 @@ export function updateFinal(kind,label,saved,value){
  document.querySelector('.final-link').hidden=!saved
  document.querySelector('.final-note summary').textContent=value?'이유 수정':'이유 덧붙이기'
 }
-export function revisitChoice(selector){
+export const draftHint=saved=>saved?'이 브라우저에 저장했어요. 다시 열면 여기서 이어갈 수 있어요.':'진행 저장을 누르면 이 브라우저에서 이어갈 수 있어요. 저장 전에는 새로고침하면 변경 내용이 사라져요.'
+export function updateDraftHint(saved){
+ const el=document.querySelector('[data-draft-hint]')
+ if(el)el.textContent=draftHint(saved)
+}
+export function revisitChoice(selector,block='center'){
  const el=document.querySelector(selector)
  el?.focus?.({preventScroll:true})
- el?.scrollIntoView?.({block:'center'})
+ el?.scrollIntoView?.({block})
+ // On reload the browser can restore the old scroll offset after the first render.
+ if(el&&document.readyState!=='complete'&&window.requestAnimationFrame){
+  window.addEventListener('pageshow',()=>window.requestAnimationFrame(()=>{
+   if(document.activeElement!==el||!el.isConnected)return
+   const {top,bottom}=el.getBoundingClientRect()
+   if(block==='start'||top<0||bottom>window.innerHeight)el.scrollIntoView({block})
+  }),{once:true})
+ }
 }
 
 // Never include the learner's free text in the list of records.

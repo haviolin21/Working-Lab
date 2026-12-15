@@ -1,6 +1,6 @@
-import {revisitChoice} from './decision-review.mjs'
+import {revisitChoice,updateDraftHint} from './decision-review.mjs'
 import {progressFor} from './progress.mjs'
-import {inspectionKey,newInspection,restoreInspection,ready,report,stages,options} from './inspection.mjs'
+import {inspectionKey,newInspection,restoreInspection,ready,report,stages,options,goal,excess,proposalOutcome} from './inspection.mjs'
 import {inspectionView} from './inspection-view.mjs'
 
 export function inspectionPractice({ui,render,notify,modal,confirmBox,popup}){
@@ -36,16 +36,22 @@ export function inspectionPractice({ui,render,notify,modal,confirmBox,popup}){
   if(archived&&!archive)archive=structuredClone(final)
   return inspectionView(archived?archive:s,ui,isSaved(),archived)
  }
+ function proposalStatus(){
+  const result=proposalOutcome(final),issue=excess(result)
+  const detail=issue?(result.count>goal.capacity?'기준 초과 · '+issue:'오류 통과 기준 초과'):'오류 통과 기준 이내'
+  return `<p class="${issue?'wl-recheck':''}"><b>${detail}</b><br>오류 통과 ${result.missed}건 · 허용 ${goal.limit}건</p>`
+ }
  function records(){
   if(!draft&&!final)return ''
   return `<section class="iq-record"><h2>상품 검수와 자동화</h2>
    ${draft?`<div class="iq-line">${link('inspection/draft','저장한 진도 · '+stages[draft.step],'plain')}${act('iq:delete:draft','진도 삭제','plain')}</div>`:''}
-   ${final?`<p>최종 제안 · ${options[final.final]}</p><div class="iq-line">${link('inspection/report','저장한 결정서 보기','plain')}${act('iq:delete:final','결정서 삭제','plain')}</div>`:''}</section>`
+   ${final?`<p>최종 제안 · ${options[final.final]}</p>${proposalStatus()}<div class="iq-line">${link('inspection/report','저장한 결정서 보기','plain')}${act('iq:delete:final','결정서 삭제','plain')}</div>`:''}</section>`
  }
  function input(t){
   if(s.step!==4)return
   progress.touch(inspectionKey)
   s.reason=t.value.slice(0,360)
+  updateDraftHint(isSaved())
   const el=document.querySelector('[data-do="iq:save"]')
   if(el){el.textContent=isSaved()?'진행 저장됨':'진행 저장';el.disabled=isSaved()}
  }
@@ -81,7 +87,7 @@ export function inspectionPractice({ui,render,notify,modal,confirmBox,popup}){
    archive=null
    return render(false)
   }
-  if(key==='load'){modal.close();if(draft)s=structuredClone(draft);return render(true)}
+  if(key==='load'){modal.close();if(draft)s=structuredClone(draft);render(true);return returnToAnswer()}
   if(key==='copy')return copy()
   if(key==='transfer'){
    const view=archived?archive:s
@@ -129,9 +135,20 @@ export function inspectionPractice({ui,render,notify,modal,confirmBox,popup}){
   const feedback=key==='flag'?target:target?.closest?.('.iq-opts')?.nextElementSibling
   if(feedback&&feedback.getBoundingClientRect().bottom>window.innerHeight)feedback.scrollIntoView({block:'nearest'})
  }
+ function returnToAnswer(){
+  if(archived||s.step===5)return
+  if(s.step===4&&s.reason)return revisitChoice('.iq-field')
+  if(s.step===3){
+   if(s.mask)revisitChoice('.iq-flag[aria-pressed="true"]','start')
+   return
+  }
+  const field=['first','sample','quality',null,s.check>=0?'check':'final'][s.step]
+  const pick=field==='sample'?s.answers[s.product]:s[field]
+  if(pick>=0)revisitChoice('[data-do="iq:'+field+':'+pick+'"]')
+ }
  function resume(){
   if(s.step>=5||s.first<0)return null
   return {url:'inspection',name:'상품 검수와 자동화',stage:stages[s.step],action:'상품 검수 이어가기',saved:isSaved(),touched:progress.time(inspectionKey)}
  }
- return {page,status,resume,click,records,input,reviewDraft,hasNotes:()=>!!(draft||final)}
+ return {page,status,resume,returnToAnswer,click,records,input,reviewDraft,hasNotes:()=>!!(draft||final)}
 }

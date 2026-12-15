@@ -103,7 +103,7 @@ test('9개 문단을 검토하고 브라우저에서 중단·복원·완료·직
     run('save')
     c=harness(raw).c
     assert.ok(page().includes(r.sections[1].title))
-    assert.match(page(),/진도 저장됨/)
+    assert.match(page(),/진행 저장됨/)
    }
   }
   assert.match(page(),/내 수정 &lt;a&gt; &amp; 내용/)
