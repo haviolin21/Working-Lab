@@ -153,3 +153,11 @@
 .decision-review small{display:block;margin-top:9px;font-size:.9rem}
 .mt-limits{margin-top:14px;border-top:1px solid #cfdfd8;padding-top:12px;font-size:.96rem;line-height:1.65}
 .ab-page .plain.wl-jump,.iq-page .plain.wl-jump{display:inline-flex;align-items:center;color:var(--deep);min-height:44px;font-size:.98rem;font-weight:650}
+
+.decision-review .ab-buttons .btn{flex:1 1 auto;min-height:46px;padding-inline:10px}
+.final-status{margin-top:8px;color:var(--deep);font-size:.9rem}
+.final-note{margin-top:4px;border-top:1px solid #23443525}
+.final-note summary{padding:12px 0 4px;min-height:44px;color:var(--deep);font-weight:700;cursor:pointer}
+.final-note .ab-field small{display:inline}
+.final-note .ab-field{margin-top:6px}
+.final-note textarea{background:white}

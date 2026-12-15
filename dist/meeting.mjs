@@ -67,7 +67,7 @@ export function details(m){
   {role:owners[2],concern:'고객 불편과 업무량',ask:'추가로 확인할 수 있는 고객은 주 30명입니다. 이 범위를 넘으면 어떻게 하죠?',
    replies:['팀에서 알아서 처리할 수 있도록 결과부터 공유할게요.','구매가 늘면 불편도 감수할 만하다고 설명할게요.','추가 확인 인원과 중단 기준을 함께 제시할게요.'],
    why:['누가 얼마나 처리할 수 있는지 먼저 숫자로 맞춰 봐요.','구매와 고객 보호는 각각 지켜야 할 기준이에요.','팀이 감당할 수 있는 양과 고객을 보호할 조건을 구분했어요.'],right:2,
-   model:signal+'률은 '+pp(x.safety.diff)+' 올랐고, 중단선은 +'+pp(s.limit)+'입니다. '+(x.stop?'이미 중단 기준에 해당하므로 새 화면 노출을 멈추고 원인을 살피겠습니다.':'모두 적용하면 주 '+impact[2].extra+'명을 더 확인할 것으로 예상합니다. '+(x.best===1?'구매 효과를 다시 검증하기 전에는 확대하지 않겠습니다.':impact[2].extra>capacity?'여력을 넘으므로 범위를 줄이겠습니다.':'처리 여력 안에서도 중단선을 확인하겠습니다.'))}
+   model:signal+'률은 +'+pp(x.safety.diff)+', 중단선은 +'+pp(s.limit)+'입니다. 전부 적용한다고 가정하면 주 '+impact[2].extra+'명을 더 확인해야 합니다. 팀이 추가로 확인할 수 있는 인원은 주 '+capacity+'명입니다.'}
  ]
  return {x,capacity,traffic,signal,impact,stats,note,rule,watch,next,scope,change,over,advice,answer}
 }

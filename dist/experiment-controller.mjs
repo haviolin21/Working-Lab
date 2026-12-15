@@ -1,4 +1,4 @@
-import {revisitChoice,reviewRecord} from './decision-review.mjs'
+import {revisitChoice,reviewRecord,updateFinal} from './decision-review.mjs'
 import {progressFor} from './progress.mjs'
 import {options,targets,detectable,limits,initial,ready,restoreExperiment,experimentKey,brief,stepNames,experimentReview} from './experiment.mjs'
 import {experimentView} from './experiment-view.mjs'
@@ -12,7 +12,7 @@ function readSnapshot(data,complete){
 export function experimentPractice({ui,render,notify,modal,popup,confirmBox}){
  const progress=progressFor(ui)
  const {link,act,esc}=ui
- let draft=null,final=null,archive=false
+ let draft=null,final=null,archive=false,lastEdit=null
  try{
   const store=progress.read(experimentKey)
   draft=readSnapshot(store?.draft,false)
@@ -37,7 +37,7 @@ export function experimentPractice({ui,render,notify,modal,popup,confirmBox}){
  function records(){
   if(!draft&&!final)return ''
   return `<section class="rp-record"><h2>회원가입 A/B 실험</h2>
-   ${draft?`<div class="rp-row">${link('experiment/draft','저장한 진도 · '+stepNames[draft.item.step],'plain')}${act('ab:delete:draft','진도 삭제','plain')}</div>`:''}
+   ${draft?`<div class="rp-row">${link('experiment/draft','저장한 실험 초안 · '+stepNames[draft.item.step],'plain')}${act('ab:delete:draft','진도 삭제','plain')}</div>`:''}
    ${final?`<div class="rp-record-item">${reviewRecord(options.action[final.item.action],experimentReview(final.item),esc)}
    <div class="rp-row">${link('experiment/saved','저장한 결정서 보기','plain')}${act('ab:delete:final','결정서 삭제','plain')}</div></div>`:''}</section>`
  }
@@ -48,13 +48,15 @@ export function experimentPractice({ui,render,notify,modal,popup,confirmBox}){
  }
  function input(el){
   const key=el.dataset.abField,s=working.item
-  if(archive||!((s.step===0&&key==='hypothesis')||(s.step===4&&key==='reason')))return
+  if(archive||!((s.step===0&&key==='hypothesis')||(s.step>=4&&key==='reason')))return
   progress.touch(experimentKey)
+  lastEdit={item:s,step:s.step,key}
   s[key]=el.value.slice(0,key==='hypothesis'?240:420)
+  if(s.step===5)return updateFinal('ab','결정서',saved(),s.reason)
   const save=document.querySelector('[data-do="ab:save"]')
-  if(save){save.disabled=saved();save.textContent=save.disabled?'진도 저장됨':'진행 저장'}
+  if(save){save.disabled=saved();save.textContent=save.disabled?'초안 저장됨':'초안 저장'}
   const status=document.querySelector('.ab-page>.ab-sub')
-  if(status)status.textContent=saved()?'이 브라우저에 저장했어요.':'진행 저장을 누르면 지금 쓴 내용도 이 브라우저에 남아요.'
+  if(status)status.textContent=saved()?'이 브라우저에 저장했어요.':'초안 저장을 누르면 지금 쓴 내용도 이 브라우저에 남아요.'
  }
  const changes=[
   {problem:[0,1],evidence:[0,1,2]},
@@ -65,7 +67,7 @@ export function experimentPractice({ui,render,notify,modal,popup,confirmBox}){
  function commit(){
   const copy=structuredClone(working),end=copy.item.step===5
   if(!persist(end?null:copy,end?copy:final))return
-  render(false);notify(end?'성장 기록에 실험 결정서를 저장했어요.':'설계와 현재 단계를 저장했어요.')
+  render(false);notify(end?'성장 기록에 실험 결정서를 저장했어요.':'실험 초안을 저장했어요.')
  }
  async function copy(){
   const text=brief(archive?final.item:working.item)
@@ -87,13 +89,14 @@ export function experimentPractice({ui,render,notify,modal,popup,confirmBox}){
    }
   }
   if(key==='copy'&&(archive||working.item.step===5))return copy()
-  if(key==='load'&&draft){modal.close();working=structuredClone(draft);return render(true)}
+  if(key==='load'&&draft){modal.close();working=structuredClone(draft);render(true);return returnToAnswer()}
   if(archive)return
   const s=working.item,n=Number(arg)
   if(key==='jump'&&!s.step)return revisitChoice('#ab-question')
   if(key==='save'&&s.step<5)return commit()
   if(key==='finish'&&s.step===5){
-   if(final&&!same(working,final))return confirmBox('기존 결정서를 교체할까요?','저장한 회원가입 실험 결정서 한 장을 현재 결정서로 바꿔요.','ab:replace','교체하기')
+   if(saved())return
+   if(final)return confirmBox('기존 결정서를 교체할까요?','저장한 회원가입 실험 결정서 한 장을 현재 결정서로 바꿔요.','ab:replace','교체하기')
    return commit()
   }
   if(key==='replace'&&s.step===5){modal.close();return commit()}
@@ -110,11 +113,11 @@ export function experimentPractice({ui,render,notify,modal,popup,confirmBox}){
    working={item:{...s,step:1,action:-1,reason:''},previous:s.step===5?structuredClone(s):working.previous}
    return render(true)
   }
-  if((key==='back'||key==='keep')&&s.step===5){
+  if(key==='back'&&s.step===5){
    s.step=4
    progress.touch(experimentKey)
    render(false)
-   return revisitChoice(key==='keep'?'[data-ab-field="reason"]':'[data-do="ab:action:'+s.action+'"]')
+   return revisitChoice('[data-do="ab:action:'+s.action+'"]')
   }
   if(key==='back'&&s.step>0&&s.step!==4){s.step--;progress.touch(experimentKey);return render(true)}
   if(key==='next'&&ready(s)){s.step++;progress.touch(experimentKey);return render(true)}
@@ -124,15 +127,30 @@ export function experimentPractice({ui,render,notify,modal,popup,confirmBox}){
   if(key==='evidence'&&s.problem!==0)return
   if(key==='problem'&&s.problem!==n)s.evidence=-1
   s[key]=n
+  lastEdit={item:s,step:s.step,key}
   render(false,'ab:'+key+':'+n)
   const el=document.querySelector('#ab-feedback')||document.querySelector('[data-do="ab:'+key+':'+n+'"]')?.parentElement?.nextElementSibling
   if(el&&el.getBoundingClientRect().bottom>window.innerHeight-12)el.scrollIntoView({block:'nearest'})
  }
  const decision=(savedOnly=false)=>!savedOnly&&working.item.step===5?working.item:final?.item
+ // The most recent edit belongs only to the active design. Older drafts have no cursor.
+ function returnToAnswer(){
+  const s=working.item
+  if(archive||s.step>=5)return
+  let key=lastEdit?.item===s&&lastEdit.step===s.step?lastEdit.key:null
+  if(!key){
+   if(!s.step&&s.hypothesis||s.step===4&&s.reason)return revisitChoice('.ab-page .ab-field')
+   const keys=[['evidence','problem'],['metric','split','audience'],['weeks','mde','target'],['limit','risk'],['action']]
+   const defaults=initial()
+   key=keys[s.step].find(k=>s[k]!==defaults[k])
+  }
+  if(key==='hypothesis'||key==='reason')return revisitChoice('.ab-page .ab-field')
+  if(key)revisitChoice('[data-do="ab:'+key+':'+s[key]+'"]')
+ }
  function resume(){
   const s=working.item
   if(s.step>=5||same(working,fresh()))return null
   return {url:'experiment',name:'가설 수립과 실험 설계',stage:stepNames[s.step],action:'실험 설계 이어가기',saved:saved(),touched:progress.time(experimentKey)}
  }
- return {decision,page,resume,click,input,records,reviewDraft,status,hasNotes:()=>!!(draft||final)}
+ return {decision,page,resume,returnToAnswer,click,input,records,reviewDraft,status,hasNotes:()=>!!(draft||final)}
 }

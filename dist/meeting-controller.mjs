@@ -1,4 +1,4 @@
-import {revisitChoice,reviewRecord} from './decision-review.mjs'
+import {revisitChoice,reviewRecord,updateFinal} from './decision-review.mjs'
 import {progressFor} from './progress.mjs'
 import {start,restore,meetingKey,stages,examples,minutesText,ready,choices,meetingReview} from './meeting.mjs'
 import {meetingView} from './meeting-view.mjs'
@@ -31,20 +31,21 @@ export function meetingPractice({ui,render,notify,modal,confirmBox,popup,experim
  function records(){
   if(!draft&&!final)return ''
   return `<section class="rp-record"><h2>실무 회의와 설득</h2>
-   ${draft?`<div class="rp-row">${ui.link('meeting/draft','저장한 회의 · '+stages[draft.step],'plain')}${ui.act('mt:delete:draft','진도 삭제','plain')}</div>`:''}
+   ${draft?`<div class="rp-row">${ui.link('meeting/draft','저장한 회의 초안 · '+stages[draft.step],'plain')}${ui.act('mt:delete:draft','진도 삭제','plain')}</div>`:''}
    ${final?`<div class="rp-record-item"><h3>가입 절차 개편</h3>${reviewRecord(choices[final.plan],meetingReview(final),ui.esc)}<div class="rp-row">${ui.link('meeting/saved','저장한 회의록 보기','plain')}${ui.act('mt:delete:final','회의록 삭제','plain')}</div></div>`:''}</section>`
  }
  function input(el){
   const i=m.step-1,k=el.dataset.mtField
   if(archive)return
   if(k==='reply'&&i>=0&&i<3&&m.answers[i]>=0)m.spoken[i]=el.value.slice(0,240)
-  else if(k==='memo'&&m.step===4)m.memo=el.value.slice(0,420)
+  else if(k==='memo'&&m.step>=4)m.memo=el.value.slice(0,420)
   else return
   progress.touch(meetingKey)
+  if(m.step===5)return updateFinal('mt','회의록',saved(),m.memo)
   const save=document.querySelector('[data-do="mt:save"]')
-  if(save){save.disabled=saved();save.textContent=save.disabled?'진도 저장됨':'진행 저장'}
+  if(save){save.disabled=saved();save.textContent=save.disabled?'초안 저장됨':'초안 저장'}
   const note=document.querySelector('.mt-status')
-  if(note)note.textContent=saved()?'이 브라우저에 저장했어요.':'진행 저장을 누르면 지금 쓴 내용도 이 브라우저에 남아요.'
+  if(note)note.textContent=saved()?'이 브라우저에 저장했어요.':'초안 저장을 누르면 지금 쓴 내용도 이 브라우저에 남아요.'
  }
  function reviewDraft(){
   if(!draft||same(m,draft))return
@@ -78,7 +79,7 @@ export function meetingPractice({ui,render,notify,modal,confirmBox,popup,experim
    return notify('먼저 회원가입 실험에서 결정을 내려 주세요.')
   }
   if(k==='switch'&&pending){modal.close();m=pending;pending=null;return enter()}
-  if(k==='load'&&draft){modal.close();m=structuredClone(draft);return render(true)}
+  if(k==='load'&&draft){modal.close();m=structuredClone(draft);render(true);return returnToAnswer()}
   if(['draft','final'].includes(arg)){
    if(k==='delete')return confirmBox(arg==='draft'?'회의 진도를 삭제할까요?':'회의록을 삭제할까요?','선택한 회의 기록만 삭제해요. 다른 실습의 기록은 유지해요.','mt:remove:'+arg)
    if(k==='remove'){
@@ -100,20 +101,21 @@ export function meetingPractice({ui,render,notify,modal,confirmBox,popup,experim
   }
   if((k==='save'||k==='overwrite')&&m.step<5){
    if(k==='overwrite')modal.close()
-   if(persist(structuredClone(m),final)){render(false);notify('회의 진도를 저장했어요.')}
+   if(persist(structuredClone(m),final)){render(false);notify('회의 초안을 저장했어요.')}
    return
   }
   if((k==='finish'||k==='replace')&&m.step===5){
+   if(k==='finish'&&saved())return
    if(k==='finish'&&(final||draft&&!same(draft.data,m.data)))return confirmBox('기존 회의 기록을 교체할까요?','이전 회의록과 중간 진도를 현재 회의록 한 장으로 바꿔요.','mt:replace','교체하기')
    if(k==='replace')modal.close()
    if(persist(null,structuredClone(m))){render(false);notify('성장 기록에 회의록을 저장했어요.')}
    return
   }
-  if((k==='back'||k==='keep')&&m.step===5){
+  if(k==='back'&&m.step===5){
    m.step=4
    progress.touch(meetingKey)
    render(false)
-   return revisitChoice(k==='keep'?'[data-mt-field="memo"]':'[data-do="mt:plan:'+m.plan+'"]')
+   return revisitChoice('[data-do="mt:plan:'+m.plan+'"]')
   }
   if(k==='back'&&m.step>0){m.step--;progress.touch(meetingKey);return render(true)}
   if(k==='next'&&ready(m)){m.step++;progress.touch(meetingKey);return render(true)}
@@ -132,9 +134,20 @@ export function meetingPractice({ui,render,notify,modal,confirmBox,popup,experim
   render(false,'mt:'+k+':'+arg)
   document.querySelector('#mt-feedback')?.scrollIntoView?.({block:'nearest'})
  }
+ function returnToAnswer(){
+  if(archive||m.step===5)return
+  if(!m.step&&m.opening>=0)return revisitChoice('[data-do="mt:opening:'+m.opening+'"]')
+  if(m.step>0&&m.step<4&&m.answers[m.step-1]>=0){
+   return revisitChoice(m.spoken[m.step-1]?'.mt-talk .ab-field':'[data-do="mt:answer:'+m.answers[m.step-1]+'"]')
+  }
+  if(m.step!==4)return
+  if(m.memo||ready(m))return revisitChoice('.mt-page .ab-field')
+  const key=['date','owner','plan'].find(k=>m[k]>=0)
+  if(key)revisitChoice('[data-do="mt:'+key+':'+m[key]+'"]')
+ }
  function resume(){
   if(m.step>=5||m.opening<0)return null
   return {url:'meeting',name:'실무 회의와 설득',stage:stages[m.step]+(m.step>0&&m.step<4?' 담당자의 질문':''),action:'회의 이어가기',saved:saved(),touched:progress.time(meetingKey)}
  }
- return {page,status,resume,click,reviewDraft,records,input,hasNotes:()=>!!(draft||final)}
+ return {page,status,resume,returnToAnswer,click,reviewDraft,records,input,hasNotes:()=>!!(draft||final)}
 }

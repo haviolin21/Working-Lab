@@ -84,3 +84,18 @@ test('자료와 단서만 제시하고 직접 제안한 뒤 여력과 중단 기
  assert.match(minutesText({...m,data:examples[1]}),/첫 구매 목표 다시 확인/)
  assert.equal(m.memo,'가상 질문')
 })
+
+test('WL-05 · 세 예시와 가져온 실험은 대안 선택 전까지 수치와 여력을 알려주고 실행 권고를 미룬다',()=>{
+ for(const [source,data] of [...examples.entries(),[3,examples[2]]]){
+  const m={...start(data,source),step:3,opening:1,answers:[1,0,2]}
+  const d=details(m),answer=d.answer[2].model
+  assert.ok(answer.includes('주 '+d.impact[2].extra+'명'))
+  assert.match(answer,/중단선은.*주 30명/)
+  assert.doesNotMatch(answer,/멈추고|확대하지|줄이겠습니다|운영 중단 후 보완/)
+  if(source===3)assert.match(meetingView(m,ui),/실험에서 내린 결정/)
+  m.step=4
+  assert.doesNotMatch(meetingView(m,ui),/사전 기준에 따른 제안/)
+  m.plan=1;m.date=1;m.owner=2;m.step=5
+  assert.match(meetingView(m,ui),/사전 기준에 따른 제안/)
+ }
+})

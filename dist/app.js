@@ -548,10 +548,13 @@ function answerLog(key,s){
 function progressNote(key,s){
  const ev=evidence(key,s)
  if(!ev.length)return ''
- const clear=ev.filter(e=>!e.advice),ok=clear.filter(e=>e.ok).length
- const fixes=ev.filter(e=>e.repaired).length
- const text=clear.length?`확인 문제 ${clear.length}개 중 ${ok}개 정답`:'내가 고른 판단을 살펴보세요.'
- return `<details class="score"><summary>${text} · 답과 해설 보기</summary><p>${fixes?'다시 선택해서 확인한 항목은 '+fixes+'개예요. ':''}추천 판단이 있는 질문은 정답 수에 포함하지 않아요. 항목을 누르면 첫 선택과 해설을 볼 수 있어요.</p>${answerLog(key,s)}</details>`
+ const clear=ev.filter(e=>!e.advice),recommendations=ev.length-clear.length
+ const fixed=clear.filter(e=>e.repaired).length,remaining=clear.filter(e=>!e.ok).length
+ const unknown=clear.filter(e=>e.ok&&!Number.isInteger(s.attempts?.[e.field])).length
+ const first=clear.length-fixed-remaining-unknown
+ const counts=[`첫 답 정답 ${first}개`,fixed&&`다시 풀어 맞힌 문제 ${fixed}개`,remaining&&`복습할 문제 ${remaining}개`,unknown&&`정답 ${unknown}개(첫 답 기록 없음)`]
+ const text=clear.length?counts.filter(Boolean).join(' · '):'내가 고른 판단을 살펴보세요.'
+ return `<details class="score"><summary>${text} · 답과 해설 보기</summary><p>${recommendations?'추천 판단 '+recommendations+'개는 정답 수에 포함하지 않아요. ':''}항목을 누르면 선택과 해설을 볼 수 있어요.</p>${answerLog(key,s)}</details>`
 }
 function nextLesson(key){
  const c=curricula[key]
@@ -1038,6 +1041,10 @@ function changePage(){
   s.started=true;sync()
  }
  render(true)
+ if(!modal.open&&story!=='saved'){
+  if(area==='meeting')meetingLab.returnToAnswer()
+  if(area==='experiment')experimentLab.returnToAnswer()
+ }
 }
 window.addEventListener('hashchange',changePage)
 const validDate=()=>!$('[name=due]')||$('[name=due]').reportValidity()
@@ -1226,7 +1233,7 @@ document.addEventListener('click',e=>{
    if(b==='mixCheck')trial.week=1
    answer(trial.probe,b,Number(i))
    render(false,idKey)
-   $('.q-explain .q-meaning')?.scrollIntoView?.({block:'nearest'})
+   $('.q-explain .q-meaning')?.scrollIntoView?.({block:'center'})
    return
   }
   const last=trial.pick

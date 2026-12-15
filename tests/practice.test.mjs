@@ -36,7 +36,7 @@ async function lab(seed=[],initialRoute='discovery'){
   return view()
  }
  const write=(kind,key,value)=>{
-  assert.ok(view().includes('data-'+kind+'="'+key+'"'),kind+'/'+key)
+  assert.ok(view().includes('data-'+kind.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+'="'+key+'"'),kind+'/'+key)
   handlers.input({target:{dataset:{[kind]:key},value}})
  }
  await import('../dist/app.js?practice='+(++run))
@@ -2252,8 +2252,8 @@ test('근거를 덧붙이거나 수정해도 직접 저장하기 전까지 이�
  const seed=JSON.stringify({final:e,draft:null})
  const {follow,click,store}=await lab([[experimentKey,seed]])
  follow('experiment')
- assert.match(click('ab:keep'),/원래 근거/)
- assert.match(click('ab:next'),/모집 인원 다시 확인/)
+ assert.match(follow('experiment'),/이유 수정.*원래 근거/s)
+ assert.match(follow('experiment'),/모집 인원 다시 확인/)
  click('ab:back')
  click('ab:action:1')
  assert.match(click('ab:next'),/사전 기준과 일치해요.*원래 근거/s)
@@ -2280,4 +2280,71 @@ test('쿠폰 재판단 이후 다른 업무의 첫 근거와 힌트 이후 메�
  click('quick:continue')
  assert.doesNotMatch(follow('lesson'),/가상 근거|가상 보충/)
  assert.doesNotMatch(JSON.stringify([...store]),/가상 근거|가상 보충/)
+})
+
+test('WL-04 · 두 결과에서 이유를 추가하고 이전 저장본 교체를 취소해도 원문과 편집 중인 문장을 보존한다',async()=>{
+ const {start,examples,meetingKey}=await import('../dist/meeting.mjs')
+ const {experimentKey}=await import('../dist/experiment.mjs')
+ const mt={...start(examples[2],2),step:4,opening:2,answers:[1,0,2],plan:1,owner:2,date:1}
+ const ab={item:{...examples[0],step:4,weeks:1},previous:null}
+ for(const [path,prefix,key,draft,field,title] of [['meeting','mt',meetingKey,mt,'memo','회의록'],['experiment','ab',experimentKey,ab,'reason','결정서']]){
+  const raw=JSON.stringify({draft,final:null})
+  const a=await lab([[key,raw]])
+  const edit=value=>a.write(prefix+'Field',field,value)
+  assert.match(a.follow(path),/초안 저장됨/)
+  const page=a.click(prefix+':next')
+  assert.ok(page.includes(title+' 저장')&&page.indexOf(title+' 저장')<page.indexOf(title+' 복사'))
+  assert.match(page,/이유 덧붙이기/)
+  assert.doesNotMatch(page,/초안 저장|내 판단 유지/)
+  edit('기준 <원문>')
+  assert.equal(a.store.get(key),raw)
+  assert.match(a.click(prefix+':finish'),/저장됨.*성장 기록 보기/s)
+  const first=a.store.get(key)
+  assert.equal(JSON.parse(first).draft,null)
+  edit('제안 바꿀 조건')
+  assert.match(a.click(prefix+':finish'),/교체할까요/)
+  assert.equal(a.store.get(key),first)
+  a.click('close')
+  assert.match(a.follow(path+'/saved'),/기준 &lt;원문&gt;/)
+  assert.doesNotMatch(a.view(),/textarea|제안 바꿀 조건|이유 수정/)
+  assert.match(a.follow(path),/제안 바꿀 조건/)
+  a.click(prefix+':finish');a.click(prefix+':replace')
+  const b=await lab(a.store)
+  assert.match(b.follow(path+'/saved'),/제안 바꿀 조건/)
+  assert.doesNotMatch(b.follow('records'),/제안 바꿀 조건/)
+ }
+})
+
+test('WL-06 · 사전 복귀와 회의 초안 재개에서 같은 선택이나 직접 쓴 답의 레이블로 이동한다',async()=>{
+ const a=await lab()
+ const viewed=[]
+ const query=document.querySelector
+ document.querySelector=selector=>query(selector)||(['[data-do="ab:split:1"]','.mt-talk .ab-field'].includes(selector)?{focus(){viewed.push(selector)},scrollIntoView({block}){viewed.push(block)}}:null)
+ a.follow('experiment')
+ for(const k of ['problem:0','evidence:0','next','audience:0','split:1'])a.click('ab:'+k)
+ a.follow('concepts/splitTest');a.follow('experiment')
+ assert.deepEqual(viewed.slice(-2),['[data-do="ab:split:1"]','center'])
+ a.follow('meeting')
+ for(const k of ['opening:2','next','answer:1'])a.click('mt:'+k)
+ a.write('mtField','reply','직접 쓴 답')
+ a.click('mt:save');a.follow('home')
+ assert.match(a.follow('meeting/draft'),/직접 쓴 답/)
+ assert.deepEqual(viewed.slice(-2),['.mt-talk .ab-field','center'])
+})
+
+test('WL-07·08 · 쿠폰 두 문제에서 해설 다음에 바로 재시도하고 처음 맞힌 수와 추천 판단을 구분한다',async()=>{
+ const a=await lab()
+ a.follow('try');a.click('quick:pick:1')
+ for(const [path,key,wrong] of [['visitors','conversion',2],['mix','mixCheck',1]]){
+  a.follow('try/'+path)
+  const html=a.click('quick:'+key+':'+wrong)
+  assert.equal(html.split('quick:retry:'+key).length,2)
+  assert.match(html,/이 문제 다시 풀기.*wl-result.*q-stage/s)
+  a.click('quick:retry:'+key)
+  assert.doesNotMatch(a.click('quick:'+key+':0'),/이 문제 다시 풀기/)
+ }
+ a.follow('try/summary');a.click('quick:review:2');a.click('quick:continue')
+ for(const cmd of 'pick:unit:1 advance pick:test:1 advance advance pick:exp:2 advance pick:outcome:1 advance pick:final:0 pick:ground:0 advance pick:transfer:0 advance lab:choice:0 advance lab:reason:2 lab:probe:1 advance lab:revise:2 advance'.split(' '))a.click(cmd)
+ assert.match(a.view(),/첫 답 정답 3개 · 다시 풀어 맞힌 문제 2개 · 답과 해설 보기.*추천 판단 2개/s)
+ assert.equal(a.store.size,0)
 })

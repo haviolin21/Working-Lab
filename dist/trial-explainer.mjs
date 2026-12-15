@@ -63,10 +63,9 @@ export function probeFeedback(s,field,q,ui){
  ]:['처음 온 손님의 비중이 커져서 전체 구매 비율이 낮아졌어요.','다시 온 손님은 두 주 모두 5천 명 중 400명이 샀어요. 달라진 건 처음 온 손님의 비중이에요.']
  const heading=fixed?'다시 따져 보니 맞았어요.':right?'맞아요.':'여기서 기준을 확인해 볼게요.'
  return `<section class="q-explain ${right?'':'q-rethink'}" tabindex="-1" aria-label="선택한 답의 해설">
- <aside class="q-meaning" role="status"><b>${heading}</b><p>${reply[n]}</p></aside>
+ <aside class="q-meaning" role="status"><b>${heading}</b><p>${reply[n]}</p>${right?'':ui.act('quick:retry:'+field,'이 문제 다시 풀기','plain wl-retry')}</aside>
  ${visitors?`<div class="wl-result"><b>구매전환율</b><p>방문자 중 구매한 사람의 비율이에요. 이번 주에는 600명 ÷ 15,000명 × 100 = 4%예요.</p>${crowds()}</div>`:`<div class="wl-result"><b>고객 구성</b><p>전체 손님 중 각 그룹이 얼마나 차지하는지 뜻해요. 구매 비율이 낮은 그룹이 커지면 전체 평균도 내려갈 수 있어요.</p>${mixChart(s.week,ui.act)}</div>`}
- <div class="q-stage">${ui.link(visitors?'try/mix':'try/summary',visitors?'손님을 두 그룹으로 나눠 보기':'처음 내 선택과 비교하기')}</div>
- ${right?'':ui.act('quick:retry:'+field,'위에서 다시 풀기','plain wl-retry')}</section>`
+ <div class="q-stage">${ui.link(visitors?'try/mix':'try/summary',visitors?'손님을 두 그룹으로 나눠 보기':'처음 내 선택과 비교하기')}</div></section>`
 }
 // This optional transfer exercise lives only in the current trial, never in a saved lesson.
 function transfer(s,act,esc){

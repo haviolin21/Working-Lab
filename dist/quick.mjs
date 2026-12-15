@@ -67,11 +67,11 @@ export function quick(s,ui,it,step){
 
  <div class="q-maths">${terms('지난주',baseline.orders,data.unit)}${terms('이번 주',event.orders,actual.unit)}</div>
  ${insight(s.pick)}
- <aside class="q-meaning"><b>오늘 배운 개념 · 기여이익</b><p>매출에서 원가와 배송비처럼 주문에 따라 드는 비용을 뺀 돈이에요. 월세 같은 고정비는 아직 빼지 않았어요.</p></aside>
  <div class="q-dock wl-bridge">
  <b>주문이 늘어난 건 쿠폰 덕분일까요?</b><small>방문자 수와 손님 구성을 두 문제로 비교해 보세요.</small>
  ${link('try/visitors','방문자 수로 확인하기 · 3분')}
  </div>
+ <aside class="q-meaning"><b>오늘 배운 개념 · 기여이익</b><p>매출에서 원가와 배송비처럼 주문에 따라 드는 비용을 뺀 돈이에요. 월세 같은 고정비는 아직 빼지 않았어요.</p></aside>
  <details class="q-expand" ${s.open?'open':''}><summary>몇 건을 팔면 지난주만큼 남을까요?</summary>
  <div class="q-sim"><div class="q-choices" role="group" aria-label="쿠폰 사용 주문 수">${options.map((v,i)=>act('quick:amount:'+i,v+'건','q-amount',on(s.index===i))).join('')}</div>
  ${comparison(n)}

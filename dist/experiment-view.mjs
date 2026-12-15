@@ -23,7 +23,7 @@ export function experimentTile(ui,mode='home'){
 }
 const tip=(msg,warn=false)=>`<div class="ab-tip ${warn?'ab-warn':''}" role="status">${msg}</div>`
 const more=(label,body)=>`<details class="ab-more"><summary>${label}</summary><div>${body}</div></details>`
-const field=(key,label,hint,s,esc)=>`<label class="ab-field">${label} <small>선택 사항</small><textarea maxlength="${key==='reason'?420:240}" data-ab-field="${key}" placeholder="${hint}" rows="3">${esc(s[key])}</textarea></label>`
+const field=(key,label,hint,s,esc)=>`<label class="ab-field" tabindex="-1">${label} <small>선택 사항</small><textarea maxlength="${key==='reason'?420:240}" data-ab-field="${key}" placeholder="${hint}" rows="3">${esc(s[key])}</textarea></label>`
 const study=(link,id,label)=>link('concepts/'+id,label+' 더 알아보기','plain')
 function tools(ui,s){
  const {act,link}=ui
@@ -165,8 +165,8 @@ function decision(s,{esc,btn,link,act},prior,saved,archive){
  const x=outcome(s),review=experimentReview(s,x)
  return `<article class="ab-pane ab-memo"><div class="ab-kicker">${archive?'저장한 결정서 · 내 제안':'가입 절차 A/B 실험 · 내 제안'}</div>
  <h1>${options.action[s.action]}</h1>
- ${reviewPanel(review,{esc,btn},!archive)}
- ${s.reason.trim()?'<p class="ab-own"><b>내 근거</b> '+esc(s.reason)+'</p>':''}
+ ${reviewPanel(review,{esc,btn,link},archive?null:{kind:'ab',label:'결정서',value:s.reason,saved})}
+ ${archive&&s.reason.trim()?'<p class="ab-own"><b>내 근거</b> '+esc(s.reason)+'</p>':''}
  <p>처음 가입을 시작한 1,000명 중 400명이 가입을 마치지 못했어요. 화면을 합치면 첫 구매가 늘어날지 비교했어요.</p>
  ${s.hypothesis.trim()?'<p class="ab-own"><b>내 예상</b> '+esc(s.hypothesis)+'</p>':''}
  ${plan(s)}
@@ -174,8 +174,8 @@ function decision(s,{esc,btn,link,act},prior,saved,archive){
  <p>${x.weeks}주 모집 · 그룹당 ${fmt(x.n)}명 · ${x.early?'중단선 도달로 조기 종료':pText(x.stats.p).replace('<','&lt;')}</p>
  ${resultsTable(x)}
  <div class="ab-buttons">${archive?link('experiment','현재 실습 보기','btn white'):''}
- ${saved||archive?btn('copy','결정서 복사'):btn('finish','결정서 저장')}</div>
- <div class="ab-row ab-actions">${saved||archive?link('records','성장 기록 보기','plain'):btn('copy','결정서 복사','plain')}
+ ${btn('copy','결정서 복사','btn white')}</div>
+ <div class="ab-row ab-actions">${archive?link('records','성장 기록 보기','plain'):''}
  ${archive?'':btn('compare','다른 설계로 비교하기','plain')}</div>
  ${archive?'':'<p class="ab-sub">비교를 시작하면 이 결정서를 유지한 채 대상을 고르는 단계로 돌아가요. 새 결정을 내리면 두 설계를 나란히 볼 수 있어요.</p>'}
  </article>${comparison(x,s,prior)}
@@ -194,8 +194,8 @@ export function experimentView(s,ui,prior,saved,archive){
  ${content}
  ${end?'':`<div class="ab-buttons">${s.step===4?btn('redesign','새로 설계','btn white'):s.step?btn('back','이전','btn white'):link('cases','사례 목록','btn white')}
  ${btn('next',next,'btn',ready(s)?'':'disabled')}</div>`}
- ${archive?'':`<div class="ab-row ab-actions">${end?link('cases','다른 사례 보기','plain'):btn('save',saved?'진도 저장됨':'진행 저장','plain',saved?'disabled':'')}${btn('reset','처음부터 다시','plain')}</div>
- <p class="ab-sub">${saved?'이 브라우저에 저장했어요.':end?'결정서를 저장하면 성장 기록에서 다시 볼 수 있어요.':'진행 저장을 누르면 이 브라우저에서 이어갈 수 있어요. 새로고침하면 저장하지 않은 변경은 사라져요.'}</p>`}
+ ${archive?'':`<div class="ab-row ab-actions">${end?link('cases','다른 사례 보기','plain'):btn('save',saved?'초안 저장됨':'초안 저장','plain',saved?'disabled':'')}${btn('reset','처음부터 다시','plain')}</div>
+ ${end?'':`<p class="ab-sub">${saved?'이 브라우저에 저장했어요.':'초안 저장을 누르면 이 브라우저에서 이어갈 수 있어요. 새로고침하면 저장하지 않은 변경은 사라져요.'}</p>`}`}
  </div>`
 }
 

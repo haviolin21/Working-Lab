@@ -13,7 +13,7 @@ export function meetingView(m,ui,{saved=false,archive=false,hasExperiment=false}
  const review=m.plan>=0?meetingReview(m,d):null
  const btn=(k,...args)=>act('mt:'+k,...args)
  const pick=(k,labels,value,kind='ab-choices')=>`<div class="${kind}">${labels.map((label,i)=>btn(k+':'+i,(kind==='ab-choices'?'<span aria-hidden="true"></span>':'')+'<span>'+(value===i&&kind==='ab-choices'?'<small class="ab-mine" aria-hidden="true">내 선택</small>':'')+label+'</span>','ab-pick','aria-pressed="'+(value===i)+'"')).join('')}</div>`
- const field=(k,label,hint,value,n)=>`<label class="ab-field">${label} <small>선택 사항</small><textarea data-mt-field="${k}" maxlength="${n}" rows="3" placeholder="${hint}">${esc(value)}</textarea></label>`
+ const field=(k,label,hint,value,n)=>`<label class="ab-field" tabindex="-1">${label} <small>선택 사항</small><textarea data-mt-field="${k}" maxlength="${n}" rows="3" placeholder="${hint}">${esc(value)}</textarea></label>`
  const study=(id,title)=>link('concepts/'+id,title+' 더 알아보기','plain')
  const source=m.source===3?'내 실험 결정서':'예시 · '+sourceNames[m.source]
  const sources=['A · 전체','B · 목표 상향','C · 모바일',...(hasExperiment||m.source===3?['내 실험 결정서']:[])]
@@ -49,7 +49,7 @@ export function meetingView(m,ui,{saved=false,archive=false,hasExperiment=false}
    ${pick('answer',q.replies,selected)}
    ${selected>=0?`<div id="mt-feedback" class="ab-tip ${ok?'':'ab-warn'}" role="status"><b>${ok?'잘 짚었어요.':'다시 확인'}</b> ${q.why[selected]}</div>
    <div class="mt-model"><strong>근거를 담은 답변 예시</strong><p>${esc(q.model)}</p></div>
-   ${field('reply','내 말로 답하기','예시를 참고해 상대의 걱정에 답해 보세요.',m.spoken[i],240)}
+   ${field('reply',q.role+'에게 내 말로 답하기','예시를 참고해 상대의 걱정에 답해 보세요.',m.spoken[i],240)}
    <p class="ab-sub">직접 쓴 답은 회의록에 그대로 들어가요. 해설은 선택한 답변을 기준으로 보여 줘요.</p>`:''}</section>
    <div class="mt-reference"><div class="ab-footnote mt-clue"><b>답변 단서</b><p>${caption}</p>
    <strong class="mt-fig">${shortEvidence[i]}</strong></div><details class="mt-more"><summary>실험 수치 다시 보기</summary>${evidence}</details><div class="mt-wide">${evidence}</div></div></div>`
@@ -74,18 +74,18 @@ export function meetingView(m,ui,{saved=false,archive=false,hasExperiment=false}
  }else{
   body=`<article class="ab-pane ab-memo"><div class="ab-kicker">${source} · 제안 검토용</div>
   <h1>가입 절차 개편 회의록</h1><div class="mt-summary"><span>첫 제안<b>${proposals[m.opening]}</b></span>${icon('arrow',18)}<span>내 최종 제안<b>${choices[m.plan]}</b></span></div>
-  ${reviewPanel(review,{esc,btn},!archive)}
-  <dl class="ab-list mt-minutes">${minutes(m).slice(2).map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+  ${reviewPanel(review,{esc,btn,link},archive?null:{kind:'mt',label:'회의록',value:m.memo,saved})}
+  <dl class="ab-list mt-minutes">${minutes(archive?m:{...m,memo:''}).slice(2).map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
   ${m.answers.some((a,i)=>a!==answer[i].right)?'<details class="ab-more"><summary>다시 살펴볼 답변</summary><div><p>선택한 답을 기준으로 설명해요. 직접 쓴 문장은 평가하지 않아요.</p>'+answer.map((q,i)=>m.answers[i]===q.right?'':'<section class="mt-retry"><b>'+q.role+'</b><p>내가 고른 답 · '+esc(q.replies[m.answers[i]])+'</p><p>'+esc(q.why[m.answers[i]])+'</p><p><b>답변 예시</b> '+esc(q.model)+'</p></section>').join('')+'</div></details>':''}
-  <div class="ab-buttons">${archive?link('meeting','현재 회의 보기','btn white') :''}${saved||archive?btn('copy','회의록 복사'):btn('finish','회의록 저장')}</div>
-  <div class="ab-row ab-actions">${saved||archive?link('records','성장 기록 보기','plain'):btn('copy','회의록 복사','plain')}${archive?'':btn('reset','다른 조건으로 회의하기','plain')}</div>
+  <div class="ab-buttons">${archive?link('meeting','현재 회의 보기','btn white') :''}${btn('copy','회의록 복사','btn white')}</div>
+  <div class="ab-row ab-actions">${archive?link('records','성장 기록 보기','plain'):''}${archive?'':btn('reset','다른 조건으로 회의하기','plain')}</div>
   </article><div class="ab-footnote"><b>내 업무에 적용해 보기</b><p>최근 회의에서 어떤 반론이 나왔나요? 다음에는 어떤 근거를 준비할지 정리해 보세요.</p>${link('check','내 업무 점검하기','plain')}</div>`
  }
  return `<div class="ab-page mt-page ${end?'ab-short':''}">
  <div class="ab-row ab-head"><b>${icon('notebook',18)} 실무 회의와 설득</b><span>가상 회의 · 약 7분</span></div>
- <ol class="ab-steps" aria-label="회의 진행 단계">${stages.map((name,i)=>`<li class="${i<m.step?'passed':''}" ${m.step===i?'aria-current="step"':''}>${name}</li>`).join('')}</ol>
+ ${end?'':`<ol class="ab-steps" aria-label="회의 진행 단계">${stages.map((name,i)=>`<li class="${i<m.step?'passed':''}" ${m.step===i?'aria-current="step"':''}>${name}</li>`).join('')}</ol>`}
  ${body}
  ${end?'':`<div class="ab-buttons">${m.step?btn('back','이전','btn white'):link('cases','사례 목록','btn white')}${btn('next',['첫 질문 보기','데이터 담당자 질문','고객경험 담당자 질문','대안 비교하기','회의록 보기'][m.step],'btn',ready(m)?'':'disabled')}</div>
- <div class="ab-row ab-actions">${btn('save',saved?'진도 저장됨':'진행 저장','plain',saved?'disabled':'')}${btn('reset','처음부터 다시','plain')}</div>`}
- ${archive?'':`<p class="ab-sub mt-status">${saved?'이 브라우저에 저장했어요.':end?'회의록을 저장하면 성장 기록에서 다시 볼 수 있어요.':'진행 저장을 누르면 이 브라우저에서 이어갈 수 있어요. 저장하지 않은 내용은 새로고침하면 사라져요.'}</p>`}</div>`
+ <div class="ab-row ab-actions">${btn('save',saved?'초안 저장됨':'초안 저장','plain',saved?'disabled':'')}${btn('reset','처음부터 다시','plain')}</div>`}
+ ${archive||end?'':`<p class="ab-sub mt-status">${saved?'이 브라우저에 저장했어요.':'초안 저장을 누르면 이 브라우저에서 이어갈 수 있어요. 저장하지 않은 내용은 새로고침하면 사라져요.'}</p>`}</div>`
 }

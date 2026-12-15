@@ -1,12 +1,38 @@
 // Render a comparison only after the learner has made a proposal.
 // The displayed criteria are derived from the original simulated inputs.
-export function reviewPanel(v,{esc,btn},editable){
+export function reviewPanel(v,{esc,btn,link},editor){
  return `<section class="ab-tip decision-review ${v.matches?'':'ab-warn'}" aria-label="검토 의견">
  <strong>${esc(v.status)}</strong>
  <div>사전 기준에 따른 제안 · <b>${esc(v.proposal)}</b></div>
  <p>${esc(v.reason)}</p>
- ${editable?`<div class="ab-buttons">${btn('back','제안 수정','btn white')}${btn('keep','내 판단 유지','btn white')}</div><small>유지하면 선택을 그대로 두고 이유를 덧붙일 수 있어요.</small>`:''}
+ ${editor?finalActions(editor,btn,link,esc):''}
  </section>`
+}
+function finalActions({kind,label,value,saved},btn,link,esc){
+ const field=kind==='mt'?'memo':'reason'
+ return `<div class="ab-buttons">
+ ${btn('finish',label+(saved?' 저장됨':' 저장'),'btn',saved?'disabled':'')}
+ ${btn('back','제안 수정','btn white')}
+ </div>
+ <div class="final-status" aria-live="polite">
+ <span class="final-hint" ${saved?'hidden':''}>저장하면 이 브라우저의 성장 기록에 남아요.</span>
+ <span class="final-link" ${saved?'':'hidden'}>${link('records','성장 기록 보기','plain')}</span>
+ </div>
+ <details class="final-note" ${value?'open':''}>
+ <summary>${value?'이유 수정':'이유 덧붙이기'}</summary>
+ <label class="ab-field">결정한 이유와 다시 판단할 조건 <small>선택 사항</small>
+ <textarea rows="3" maxlength="420" data-${kind}-field="${field}" placeholder="어떤 근거가 더 생기면 생각이 바뀔까요?">${esc(value)}</textarea></label>
+ </details>`
+}
+// Do not replace the editor DOM while typing, especially during Korean IME composition.
+export function updateFinal(kind,label,saved,value){
+ const save=document.querySelector('[data-do="'+kind+':finish"]')
+ if(!save)return
+ save.disabled=saved
+ save.textContent=label+(saved?' 저장됨':' 저장')
+ document.querySelector('.final-hint').hidden=saved
+ document.querySelector('.final-link').hidden=!saved
+ document.querySelector('.final-note summary').textContent=value?'이유 수정':'이유 덧붙이기'
 }
 export function revisitChoice(selector){
  const el=document.querySelector(selector)
