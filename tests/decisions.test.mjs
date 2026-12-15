@@ -88,3 +88,18 @@ test('상황별 재결정과 최초 제출을 보존하며 행동을 바꾸면 �
  assert.equal(caseKey({type:'case'}),'lesson')
 })
 
+
+import {contrast} from '../dist/journey.mjs'
+test('상담 배치 비교 18가지에서 첫 선택과 기존 근무표의 시간 차이를 따로 설명한다',()=>{
+ for(const world of [0,1])for(const choice of [0,1,2])for(const final of [0,1,2]){
+  const lab={world,choice,reason:0,probe:2,revised:{[world]:final}}
+  const state={lab},d=decisionFor('review',state),result=contrast('review',d)
+  const hours=[4,6,6],delta=hours[final]-hours[choice]
+  const first=delta===0?'첫 선택과 총 투입 시간이 같아요':delta>0?'첫 선택보다 총 투입 시간이 2시간 늘었어요':'첫 선택보다 총 투입 시간이 2시간 줄었어요'
+  const base=final===0?'기존 근무표(오전 3명, 오후 3명)보다 2시간 적어요':'기존 근무표(오전 3명, 오후 3명)와 같은 6시간이에요'
+  assert.ok(result.includes(first) && result.includes(base),result)
+  const html=labPage('review','impact',state,ui)
+  if(choice!==final)assert.ok(html.includes(first) && html.includes(base),html)
+  assert.doesNotMatch(html+result,/근무 시간을 늘리지 않고|여유를 확보한 만큼 근무 시간은 더 들었어요/)
+ }
+})

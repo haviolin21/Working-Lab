@@ -53,11 +53,11 @@ const examples={
   }
  },
  capacity:{
-  title:'근무 시간은 그대로 두고 옮겨 볼까요?',hint:'두 시간대에 총 54건이 들어와요. 한 사람씩 오전으로 옮기면서 어느 쪽이 밀리는지 보세요.',
+  title:'근무 시간은 그대로 두고 옮겨 볼까요?',hint:'별도 가정으로 총 54건을 받아요. 6명이 한 시간씩 일할 때, 오전에 몇 명을 배치해야 두 시간대 모두 제때 마칠까요?',
   knobs:[['오전 상담 인원',1,5,1,3,'명'],['오전에 들어온 문의',0,54,1,36,'건'],['한 건 처리 시간',5,15,1,6,'분']],
-  draw:([m,p,t])=>{
-   const periods=distribution(m,p,t),late=periods[0].late+periods[1].late
-   return periods.map(({n,count,cap,late},i)=>`<div class="shift"><b>${i?'오후':'오전'} ${count}명</b><span>${late?late+'건 지연':'모두 처리'}</span></div>${line('접수',n,60,'건','baseline')}${line('처리 가능',cap,60)}`).join('')+insight(late?`한 시간 안에 못 끝낸 문의 ${late}건`:'두 시간대 모두 제때 마쳤어요',`한 사람은 한 시간에 최대 ${Math.floor(60/t)}건을 마쳐요. 각 시간대 시작에 모든 문의가 들어오고, 다른 일 없이 상담한다고 가정했어요.`)
+  draw:([people,morning,minutes])=>{
+   const periods=distribution(morning,people,minutes),late=periods[0].late+periods[1].late
+   return periods.map(({n,count,cap,late},i)=>`<div class="shift"><b>${i?'오후':'오전'} ${count}명</b><span>${late?late+'건 지연':'모두 처리'}</span></div>${line('접수',n,60,'건','baseline')}${line('처리 가능',cap,60)}`).join('')+insight(late?`한 시간 안에 못 끝낸 문의 ${late}건`:'두 시간대 모두 제때 마쳤어요',`한 사람은 한 시간에 최대 ${Math.floor(60/minutes)}건을 마쳐요. 각 시간대 시작에 모든 문의가 들어오고, 다른 일 없이 상담한다고 가정했어요.`)
   }
  }
 }

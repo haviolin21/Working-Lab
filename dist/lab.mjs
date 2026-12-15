@@ -80,10 +80,10 @@ export const missions={
   signal:2,metric:'시간 안에 못 끝낸 문의',secondary:'총 투입',unit:'건',max:16,target:0,
   worlds:[
    {name:'아침에 몰린 날',note:'배송 지연 공지가 나간 아침이에요. 오전 36건, 오후 18건이 각각 상담을 시작할 때 한꺼번에 들어왔어요.',
-    loads:[36,18],stories:['오전에는 한 사람당 10건씩 20건만 처리했어요. 오후 인원은 충분했지만 오전에 16건이 남았어요.','하루 두 시간의 전체 처리 능력은 60건이에요. 그래도 오전에 몰린 36건 중 6건은 한 시간 안에 끝낼 수 없었어요.','오전에 40건, 오후에 20건까지 처리할 수 있었어요. 근무 시간을 늘리지 않고 두 시간대 모두 마쳤어요.'],
+    loads:[36,18],stories:['오전에는 한 사람당 10건씩 20건만 처리했어요. 오후 인원은 충분했지만 오전에 16건이 남았어요.','하루 두 시간의 전체 처리 능력은 60건이에요. 그래도 오전에 몰린 36건 중 6건은 한 시간 안에 끝낼 수 없었어요.','오전에 40건, 오후에 20건까지 처리할 수 있었어요. 두 시간대 모두 제때 마쳤어요.'],
     insight:'하루 전체로는 여유가 있어도 아침에 일이 밀릴 수 있어요. 이 날은 오후의 한 사람을 오전으로 옮긴 효과가 컸어요.'},
    {name:'고르게 들어온 날',note:'특별한 공지가 없는 날이에요. 오전 20건, 오후 20건이 각각 상담을 시작할 때 한꺼번에 들어왔어요.',
-    loads:[20,20],stories:['각각 20건을 모두 처리해 두 시간의 인력을 아꼈어요. 두 시간대 모두 추가 문의를 받을 여유는 없었어요.','모든 문의를 처리했고 시간대마다 10건씩 더 받을 수 있었어요. 여유를 확보한 만큼 근무 시간은 더 들었어요.','전부 처리했지만 오전에만 여유가 남았어요. 오후에 문의가 추가되면 밀릴 수 있어요.'],
+    loads:[20,20],stories:['두 시간대에 각각 20건씩 처리했어요. 두 시간대 모두 추가 문의를 받을 여유는 없었어요.','각 시간대에 20건을 처리하고도 10건씩 더 받을 수 있었어요.','전부 처리했지만 오전에만 여유가 남았어요. 오후에 문의가 추가되면 밀릴 수 있어요.'],
     insight:'두 명씩만 있어도 모두 처리했어요. 다만 한 건이라도 더 들어오면 지연될 수 있어요. 갑작스러운 추가 문의에 대비할 방법도 정해요.'}
   ],
   actions:['축소한 시간대의 미처리 건수를 살피고 추가 지원을 부를 기준을 정해요.','시간대별 처리 시간과 남은 문의를 확인한 뒤 여유 인력이 필요한지 다시 판단해요.','오전으로 옮긴 뒤 오후에 밀리는 문의가 없는지 두 시간대를 함께 살펴봐요.'],
@@ -94,7 +94,14 @@ export const missions={
 
 const staff=[[2,2],[3,3],[4,2]]
 const prep=[8,4,2]
-export function simulate(key,index,world=0){
+const totalHours=index=>staff[index][0]+staff[index][1]
+function compareShifts(first,final){
+ const hours=totalHours(final),change=hours-totalHours(first),base=totalHours(1)
+ const relative=change===0?'첫 선택과 총 투입 시간이 같아요.':`첫 선택보다 총 투입 시간이 ${Math.abs(change)}시간 ${change>0?'늘었어요':'줄었어요'}.`
+ const baseline=hours===base?`와 같은 ${base}시간이에요.`:`보다 ${base-hours}시간 적어요.`
+ return relative+' 기존 근무표(오전 3명, 오후 3명)'+baseline
+}
+export function simulate(key,index,world=0,firstChoice){
  const m=missions[key],w=m.worlds[world]
  let value,secondary,headline,formula,detail
  if(key==='startup'){
@@ -118,12 +125,13 @@ export function simulate(key,index,world=0){
   const people=staff[index],capacity=people.map(n=>n*(60/6))
   const left=w.loads.map((n,i)=>Math.max(0,n-capacity[i]))
   value=left[0]+left[1]
-  secondary=(people[0]+people[1])+'시간'
+  secondary=totalHours(index)+'시간'
   headline=value?'한 시간 안에 끝내지 못한 문의가 있어요.':'두 시간대 모두 제때 처리했어요.'
   formula=['오전','오후'].map((t,i)=>`${t} ${people[i]}명 · ${w.loads[i]}건 접수, ${capacity[i]}건까지 처리 가능, ${left[i]}건 남음`).join('\n')
   detail=`총 투입 ${secondary} · 1인당 한 시간에 10건 처리`
  }
- return {value,primary:value+m.unit,secondary,headline,formula,detail,story:w.stories[index]}
+ const comparison=key==='review'&&firstChoice!=null?' '+compareShifts(firstChoice,index):''
+ return {value,primary:value+m.unit,secondary,headline,formula,detail,story:w.stories[index]+comparison}
 }
 export const labFields=['plan','justify','impact']
 const option=v=>Number.isInteger(v)&&v>=0&&v<3
@@ -155,7 +163,7 @@ export function decisionFor(key,s){
  if(!l||validated(l)||!missions[key].worlds[l.world])return null
  const m=missions[key],i=l.revised[l.world]
  return {title:m.title,selected:m.options[l.choice][0],final:m.options[i][0],action:m.actions[i],
-  original:simulate(key,l.choice,l.world),after:simulate(key,i,l.world),world:m.worlds[l.world].name,
+  original:simulate(key,l.choice,l.world),after:simulate(key,i,l.world,l.choice),world:m.worlds[l.world].name,
   reason:m.reasons[l.reason],probe:m.probes[l.probe],consistent:l.probe===m.signal}
 }
 export function summarizeDecision(key,d){

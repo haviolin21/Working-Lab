@@ -26,7 +26,7 @@ function chart(key,l,ui){
  }).join('')}</div>
  <div id="revised" aria-live="polite">${rev==null?'<p class="hint">위에서 한 행을 고르면 그 행동의 결과를 볼 수 있어요. 첫 선택을 유지해도 좋아요.</p>':
  `<div class="new-outcome"><b>${rev===l.choice?'처음과 같은 선택':'다시 내린 결정'} · ${m.options[rev][0]}</b>
- <p>${rev===l.choice?w.insight:simulate(key,rev,l.world).story}</p>
+ <p>${rev===l.choice?w.insight:simulate(key,rev,l.world,l.choice).story}</p>
  ${rev===l.choice?'':`<p class="lab-formula">${simulate(key,rev,l.world).formula}</p>`}
  <p class="lab-action"><b>다음에 할 일</b> ${m.actions[rev]}</p></div>`}</div>`
 }
@@ -69,7 +69,7 @@ export function decisionReport(key,s,ui,compact=false){
  <p class="lab-action"><b>다음에 할 일</b> ${d.action}</p>
  ${compact?'<details><summary>내 근거와 피드백</summary>':''}${reasoning(key,l)}${compact?'</details>':''}
  ${earlier?`<details><summary>처음 제출했던 답</summary><p>${m.options[l.first.choice][0]} · ${m.reasons[l.first.reason][0]}</p><p>추가로 확인할 정보 · ${m.probes[l.first.probe][0]}</p></details>`:''}
- ${l.revised[1-l.world]!=null?`<details><summary>다른 상황에서 내린 결정</summary><p>${m.worlds[1-l.world].name} · ${m.options[l.revised[1-l.world]][0]}</p><p>${simulate(key,l.revised[1-l.world],1-l.world).story}</p></details>`:''}
+ ${l.revised[1-l.world]!=null?`<details><summary>다른 상황에서 내린 결정</summary><p>${m.worlds[1-l.world].name} · ${m.options[l.revised[1-l.world]][0]}</p><p>${simulate(key,l.revised[1-l.world],1-l.world,l.choice).story}</p></details>`:''}
  </section>`
 }
 

@@ -175,3 +175,46 @@ test('상담 시각화의 두 시간대는 전체 54건, 6인시를 유지하며
   }
  }
 })
+
+test('사전과 실전의 상담 배치 예제는 입력 순서대로 인원과 문의를 표시하고 초기화한다',()=>{
+ const ui={link:v=>v,act:v=>v,icon:()=>''},values={}
+ const views=()=>[entry('capacity',values,ui),practiceFigure('review','impact',{},values)]
+ const inputs=[3,36,6].map(value=>({value,previousElementSibling:{},setAttribute(k,v){this[k]=v}}))
+ const output={},node={closest:()=>({dataset:{figure:'capacity'},querySelector:()=>output,querySelectorAll:()=>inputs})}
+ const check=(people,delay)=>{
+  for(const html of views()){
+   assert.match(html,/별도 가정.*54건/)
+   assert.ok(html.includes('오전 '+people+'명') && html.includes('오후 '+(6-people)+'명'))
+   assert.ok(html.includes(delay?'한 시간 안에 못 끝낸 문의 '+delay+'건':'두 시간대 모두 제때 마쳤어요'))
+   if(output.innerHTML)assert.ok(html.includes(output.innerHTML))
+  }
+ }
+ check(3,6)
+ for(const [p,late] of [[4,0],[5,8]]){
+  inputs[0].value=p
+  adjust(node,values)
+  check(p,late)
+ }
+ inputs[1].value=0
+ inputs[2].value=15
+ adjust(node,values)
+ check(5,50)
+ adjust(node,values,true)
+ assert.deepEqual(values.capacity,[3,36,6])
+ check(3,6)
+})
+
+test('상담 배치 예제의 모든 조합에서 실제 표시한 접수·처리 가능·미처리 수가 맞는다',()=>{
+ for(let people=1;people<=5;people++)for(let count=0;count<=54;count++)for(let minutes=5;minutes<=15;minutes++){
+  const html=figure('capacity',{capacity:[people,count,minutes]})
+  const text=html.split('class="viz-output"')[1].replace(/<[^>]*>/g,' ').replace(/\s+/g,' ')
+  let late=0
+  for(const [label,p,n] of [['오전',people,count],['오후',6-people,54-count]]){
+   const capacity=p*Math.floor(60/minutes),pending=Math.max(n-capacity,0)
+   const status=pending?pending+'건 지연':'모두 처리'
+   assert.ok(text.includes(label+' '+p+'명 '+status+' 접수 '+n+'건 처리 가능 '+capacity+'건 '),text)
+   late+=pending
+  }
+  assert.ok(text.includes(late?'못 끝낸 문의 '+late+'건 ':'두 시간대 모두 제때 마쳤어요'),text)
+ }
+})
