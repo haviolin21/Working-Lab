@@ -25,7 +25,7 @@ import {road,learned,contrast} from './journey.mjs'
 import {practiceFigure,adjust,priceGraphic,warmFigure} from './visuals.mjs'
 import {steps} from './startup.mjs'
 import {roadmap,mapPanel,topicBody,areas,levelGuide,findCases,filterTypes,relatedPlan} from './roadmap.mjs'
-import {overview,dashboard,catalogue,catalogueItems,caseResults,illustration} from './dashboard.mjs'
+import {overview,dashboard,trialHandoff,catalogue,catalogueItems,caseResults,illustration} from './dashboard.mjs'
 import {primerFor,exampleBody} from './primer.mjs'
 import {data,fmt,calc} from './case.mjs'
 import {keys,curricula,books,pageOf,move,gotoField,promptFor,answer,evidence,pickSummary,recommended,caseKey} from './study.mjs'
@@ -120,9 +120,10 @@ function practiceOverview(){
  const advanced=[inspection,experimentLab,meetingLab,reportLab].map(c=>c.resume()).filter(Boolean).sort((a,b)=>b.touched-a.touched)[0]
  return {...ui,advanced,resumeProject:project('')}
 }
+const trialReady=()=>trial.review>=0&&trialPage(trial,'summary')==='summary'
 function home(){
  return dashboard(courseModel(),records,{...practiceOverview(),orientation,trialScreen:trial.pick>=0?trial.lastScreen:null,
-  trialReviewed:trial.review>=0,intro:route==='home/intro'})
+  trialReviewed:trial.review>=0,trialReady:trialReady(),intro:route==='home/intro'})
 }
 const courseModel=()=>overview(state,records,today())
 let caseFilters={},mapKey=''
@@ -279,7 +280,11 @@ const state=key=>({startup:run,lesson:draft,review})[key]
 function put(key,s){if(key==='startup')run=s;else if(key==='lesson')draft=s;else review=s}
 const learnKey=()=>keys.includes(route.split('/')[1])?route.split('/')[1]:'startup'
 function activeKey(){return route.startsWith('learn/')?learnKey():route}
-const ui={title,icon,act,link,esc,project,discreet:true}
+const ui={title,icon,act,link,esc,project,discreet:true,contactWarning(kinds){
+ popup('저장하기 전에 확인해 주세요',`<p>${kinds.join(' · ')} 형식을 발견해 저장을 멈췄어요. 입력한 내용은 이 탭에 남아 있어요.</p>
+ <p>앞 단계에서 쓴 문장도 확인해 주세요. 해당 부분을 ‘담당자 A’처럼 바꾼 뒤 다시 저장하세요.</p>
+ ${act('close','입력한 내용 확인하기','btn')}`)
+}}
 const covered=r=>ui.discreet&&privateEntry(r)
 const privacyTools=()=>`<div class="privacy-tools">
  ${act('discreet',icon(ui.discreet?'tick':'info',17)+(ui.discreet?'업무 내용 보기':'업무 내용 가리기'),'pill',`aria-pressed="${!ui.discreet}"`)}
@@ -293,7 +298,7 @@ function reviewBeforeSave(obj){
  return true
 }
 function maskEntry(){
- const obj=edit||(route==='fieldnote'?plans.observation():work)
+ const obj=edit||(keys.includes(route)?state(route):route==='fieldnote'?plans.observation():work)
  const {changes}=reviewText(obj)
  Object.assign(obj,changes)
  if(obj===work){
@@ -405,9 +410,20 @@ function persist(change,success,fail){
   success?.()
  })
 }
-function sync(key=activeKey()){
- if(saved[key])persist({key,value:state(key)})
+function coursePrivacy(s){
+ const {kinds}=reviewText(s)
+ if(!kinds.length)return ''
+ return `<div class="privacy-alert">${kinds.join(' · ')} 형식이 있어 저장을 멈췄어요. 해당 부분을 수정하거나 가린 뒤 다시 저장하세요. ${act('reviewCaseText','가릴 항목 확인','plain')}</div>`
 }
+let editingCourse=''
+function sync(key=activeKey()){
+ if(key===editingCourse)editingCourse=''
+ if(saved[key]&&!reviewText(state(key)).kinds.length)persist({key,value:state(key)})
+}
+// Commit unfinished edits when the tab goes into the background as well.
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='hidden'&&editingCourse)sync(editingCourse)
+})
 function refreshRecords(){
  try{records=storage.read().records}catch{}
 }
@@ -470,6 +486,7 @@ function quizBlock(key,field,s,mode='pick'){
 }
 function learn(){
  const key=learnKey(),p=primerFor(key),s=state(key),revisit=s.started||s.complete
+ const coupon=key==='lesson'&&trialReady()&&!s.fromTrial&&courseModel().items.find(it=>it.key==='lesson')
  const go=revisit?link(key,s.complete?'내 답 다시 보기':'이어서 연습하기'):act('start:'+key+':guided',p.caseName+' 연습하기')
  return `<div class="narrow panel primer">
  <div class="row"><small>${p.caseName} · 개념 먼저</small>${link('cases','사례 목록','plain')}</div>
@@ -480,7 +497,7 @@ function learn(){
  <h2>${p.title}</h2>${exampleBody(key,icon)}${warmFigure(key,scratch)}</section>
  <section class="warmup">${kicker(icon('pen',17)+'가볍게 확인하기 · 선택')}${quizBlock(key,'warm',revisit?scratch:s,revisit?'practice':'pick')}</section>
  </details>
- <div class="actions primer-go"><span>${revisit?'내 답을 그대로 이어가요':'준비되면 직접 골라 보세요.'}</span>${go}</div>
+ ${coupon?trialHandoff(coupon,ui):`<div class="actions primer-go"><span>${revisit?'내 답을 그대로 이어가요':'준비되면 직접 골라 보세요.'}</span>${go}</div>`}
  ${moreForCase(key,ui)}</div>`
 }
 function simulator(){
@@ -533,7 +550,7 @@ function exercise(){
  <div class="row subline"><span class="step-tag">${s.short?['행동 선택','판단 근거','결과 비교'][s.part]:c.groups[s.step]+(group.length>1?' ('+(s.part+1)+'/'+group.length+')':'')}</span>${solo?(field==='impact'?'선택과 결과 비교':'힌트 없이 도전'):hint?'필요할 때만 힌트를 열어 보세요':helpFor(key,field)}</div>
  ${s.fromTrial&&field==='unit'?(trialNote(s,'trial-origin')||'<p class="trial-origin">체험의 첫 판단과 두 답을 가져왔어요.</p>'):''}
  ${field==='final'&&key==='lesson'?trialNote(s):''}
- ${content}${practiceFigure(key,field,s,scratch)}<div class="error" role="alert" id="error"></div>
+ ${content}${practiceFigure(key,field,s,scratch)}<div id="coursePrivacy" role="status">${coursePrivacy(s)}</div><div class="error" role="alert" id="error"></div>
  <div class="actions advance-dock">${first||s.short&&field==='plan'?link('cases','사례 목록','btn white'):act('previous','이전','btn white')}
  ${act('advance',forwardText[field])}</div></article>
  <div class="row below"><label class="toggle"><input type="checkbox" id="saveProgress" ${saved[key]?'checked':''}>이 브라우저에 진행 저장</label>${solo?'':exampleButton(key)}${act('reset:'+key,icon('redo',16)+'처음부터','plain')}${act('privacy',icon('info',16)+'저장 안내','plain')}</div></div>`
@@ -558,6 +575,23 @@ function explanation(q,j){
 function statusLabel(e){return !e.ok?(e.advice?'추천과 비교':'다시 보기'):e.repaired?'다시 풀어 확인':e.advice?'추천과 일치':'첫 답 정답'}
 function reviewItems(key,s){
  return evidence(key,s).filter(e=>!e.advice&&(e.repaired||!e.ok))
+}
+function adviceReview(key,s){
+ const items=evidence(key,s).filter(e=>e.advice&&!e.ok)
+ if(!items.length)return ''
+ const coupon=key==='lesson'&&items.some(e=>e.field==='outcome')
+ return `<details class="advice-review">
+ <summary><span>추천과 달랐던 판단 ${items.length}개<small>${coupon?'1,000원 쿠폰 실험과 2,000원 쿠폰 실전은 조건이 달라요.':'내 선택과 추천의 근거를 비교해 보세요.'}</small></span></summary>
+ <p>이 판단은 점수에 포함되지 않아요.</p>
+ ${items.map(({field})=>{
+  const q=books[key][field],v=s[field]
+  return `<section><h3>${q.topic}</h3><p>${q.ask}</p>
+  <p><b>내 선택</b> ${esc(q.options[v])}</p>
+  <p><b>추천 판단</b> ${esc(q.options[q.right])}</p>
+  <p>${esc(explanation(q,v))}</p>
+  ${field==='outcome'&&key==='lesson'?'<p>1,000원 쿠폰 실험에서는 방문자 한 명당 300원에서 290원으로 줄었어요. 2,000원 쿠폰 실전에서는 손님이 할인에 얼마나 민감한지도 달라져요.</p>':''}
+  ${act('retryOne:'+field+':'+key,q.topic+' 다시 연습하기','plain','aria-haspopup="dialog"')}</section>`
+ }).join('')}</details>`
 }
 function reviewLink(key,s){
  const items=reviewItems(key,s)
@@ -626,16 +660,18 @@ function carry(a,canTry=false){
 }
 function complete(key,s){
  const c=curricula[key],missed=recommended(key,s)
- const retry=missed?`<div class="review-link">${act('retryOne:'+missed+':'+key,icon('redo',16)+books[key][missed].topic+' 다시 연습하기','plain')}</div>`:''
+ const retry=missed&&!books[key][missed].advice?`<div class="review-link">${act('retryOne:'+missed+':'+key,icon('redo',16)+books[key][missed].topic+' 다시 연습하기','plain')}</div>`:''
  const d=decisionFor(key,s)
  return `<div class="narrow course"><article class="panel ending">
  ${kicker(icon('tick',19)+c.name+(s.short?' 실전 완료':' 연습 완료'))}
  ${title(summarizeDecision(key,d))}
- ${contrast(key,d,reviewLink(key,s))}
- <details class="explain-result"><summary>결과 해설과 다음에 할 일 보기</summary>${decisionReport(key,s,ui,true)}</details>
- <section class="studied"><h3>이번에 다룬 개념</h3><div class="pills">${learned(key,s,takeawayId(key,s)).map(id=>act('concept:'+id,lessons[id].name,'pill')).join('')}</div>
- ${s.logged?(s.memo?`<p>${esc(s.memo)}</p>`:''):fields('memo','판단을 바꾸거나 유지한 이유 <small>선택</small>','어떤 사실이 내 결정에 가장 큰 영향을 줬나요?','area',s,260)}</section>
+ ${contrast(key,d,adviceReview(key,s)+reviewLink(key,s))}
+ ${s.logged?(s.memo?`<p>${esc(s.memo)}</p>`:''):`<details class="decision-memo" ${s.memo?'open':''}><summary>내 판단의 이유 남기기 · 선택</summary>${fields('memo','판단을 바꾸거나 유지한 이유','어떤 사실이 내 결정에 가장 큰 영향을 줬나요?','area',s,260)}</details>`}
+ <div id="coursePrivacy" role="status">${s.logged?'':coursePrivacy(s)}</div>
  <div class="save-result">${s.logged?link('records/'+s.logId,'저장된 기록 보기','btn white'):act('logCase','학습 기록 저장','btn white')}<span>${s.logged?'선택과 근거를 저장했어요.':saved[key]?'진행 저장이 켜져 있어요. 학습 기록을 저장하면 답과 이유를 성장 기록에 남겨요.':'저장하면 이 브라우저에서 다시 볼 수 있어요.'}</span></div>
+ <details class="explain-result"><summary>처음 고른 근거와 결과 해설 보기</summary>
+ ${d?`<p><b>처음 고른 근거</b> ${esc(d.reason[0])}</p>`:''}${decisionReport(key,s,ui,true)}
+ <section class="studied"><h3>이번에 다룬 개념</h3><div class="pills">${learned(key,s,takeawayId(key,s)).map(id=>act('concept:'+id,lessons[id].name,'pill')).join('')}</div></section></details>
  ${takeaway(key,s)}
  ${firstSteps(key)}
  <div class="recompare">${act('recompare',icon('redo',17)+'결과 다시 비교하기','plain')}${s.short?act('basics:'+key,'기초부터 연습하기','plain'):''}</div>
@@ -656,7 +692,7 @@ function finishCase(){
 }
 function logCase(){
  const key=route,s=state(key),c=curricula[key]
- if(!s.complete||s.logged)return
+ if(!s.complete||s.logged||reviewBeforeSave(s))return
  const focusId=takeawayId(key,s)
  const r={...structuredClone(s),focusId,takeQuestion:lessons[focusId].apply,type:c.type,id:id(),title:missions[key].title,date:today(),action:s.action?.trim()||'',basis:summaryChoice(key,s)}
  if(writing)return
@@ -875,7 +911,7 @@ function detail(){
  <div class="pills">${changeLabels.map((label,i)=>act('changed:'+i,label,'pill',`aria-pressed="${a.change===i}"`)).join('')}</div>
  ${followUp(a)}
  ${closed(editBase)&&(editBase.learn||editBase.takeQuestion||editBase.question)?act('reuse:'+esc(a.id),'저장한 질문으로 새 업무 점검하기','plain'):''}</section><details class="plan-edit"><summary>처음 계획과 날짜 수정하기</summary>`:''}
- ${k?`${a.memo?`<div class="story-line"><b>내가 남긴 이유</b><p>${esc(a.memo)}</p></div>`:''}${decisionReport(k,a,ui,true)}${finalReview(k,a)}${progressNote(k,a)}${a.lab?'':`<p class="story-line"><b>추천 행동</b> ${curricula[k].action}</p>`}${act('apply:'+k,'이 사례로 업무 점검하기','pill')}`:
+ ${k?`${a.memo?`<div class="story-line"><b>내가 남긴 이유</b><p>${esc(a.memo)}</p></div>`:''}${adviceReview(k,a)}${decisionReport(k,a,ui,true)}${finalReview(k,a)}${progressNote(k,a)}${a.lab?'':`<p class="story-line"><b>추천 행동</b> ${curricula[k].action}</p>`}${act('apply:'+k,'이 사례로 업무 점검하기','pill')}`:
  fields('title','결정할 일','','text',a,95)+fields('reason','처음 생각과 이유','','area',a)+fields('basis','확인할 근거','','text',a)+(a.question?`<section class="coaching">${kicker('저장할 때 받은 AI 피드백')}<h2>${esc(a.question)}</h2><p>${esc(a.tip)}</p></section>`:'')}
  ${!k&&a.takeQuestion?fields('evidence','결정 전에 더 확인할 근거 <small>선택</small>','','area',a):''}
  ${k==='lesson'&&!a.short?fields('after','기초 연습에서 판단한 근거',data.grounds[a.ground]||'기억할 점','area',a):''}
@@ -966,6 +1002,23 @@ function coachCard(){
  ${inspection?'':'<h3>무엇을 더 살펴볼까요?</h3>'+focuses}
  </details></section>`
 }
+// Only an untouched recommendation needs review. Never persist this draft metadata.
+function needsActionReview(){
+ return !!work.adoptedAction&&work.adoptedAction!==work.suggestion
+}
+function actionReview(){
+ if(!needsActionReview())return ''
+ const suggestion=work.suggestion
+ return `<div class="privacy-alert action-review">
+ <strong>이전 질문에서 고른 행동이에요.</strong>
+ ${suggestion?`<p>새 추천 · ${esc(suggestion)}</p>`:'<p>내용을 바꿨어요. 기존 행동이 지금도 맞는지 살펴보세요.</p>'}
+ <div class="actions">${suggestion?act('replaceAction','새 추천으로 바꾸기','btn'):act('refreshAction','피드백 다시 받기','btn')}
+ ${act('keepAction','기존 행동 그대로 사용','btn white')}</div></div>`
+}
+function refreshActionReview(){
+ const panel=$('#actionReview')
+ if(panel)panel.innerHTML=actionReview()
+}
 function check(){
  const rec=recent()
  if(!work.source){
@@ -994,6 +1047,7 @@ function check(){
  <div id="workError" role="alert" class="error"></div><div id="advice">${coachCard()}</div>
  <div id="actionEntry">
  ${fields('action','다음에 해 볼 일',work.report?'추천 행동을 사용하거나 직접 적어 보세요.':'어떤 결과가 나오면 무엇을 바꿔 볼지 적어 보세요.','area',work)}
+ <div id="actionReview" aria-live="polite">${actionReview()}</div>
  <div id="actionError" class="error" role="alert"></div>
  <p class="hint">저장하려면 다음 행동을 직접 적거나 피드백에서 ‘추천 행동 넣기’를 눌러 주세요.</p></div>
  ${datePicker(work)}
@@ -1016,6 +1070,7 @@ function showAdvice(){
 }
 function workNote(save){
  if(!workValid())return
+ if(needsActionReview())return popup('다음 행동을 확인해 주세요',paragraph('기존 행동',esc(work.action))+actionReview()+'<p class="hint">행동을 선택한 뒤 다시 정리하거나 저장해 주세요.</p>')
  if(save&&!work.action?.trim()){
   const el=$('#actionError'),field=$('[name=action]')
   el.textContent=work.report?'아직 저장되지 않았어요. 행동을 적거나 위의 ‘추천 행동 넣기’를 눌러 주세요.':'아직 저장되지 않았어요. 행동을 적거나 위에서 AI 피드백을 받아 보세요.'
@@ -1159,7 +1214,7 @@ function updateWorkAction(){
 }
 function setAction(obj,value){
  obj.action=value
- if(obj===work){work.modified=true;updateWorkAction()}
+ if(obj===work){work.adoptedAction=value;work.modified=true;updateWorkAction();refreshActionReview()}
  if(edit)showEditStatus()
  clearError()
  const input=$('[name=action]')
@@ -1210,14 +1265,23 @@ document.addEventListener('input',e=>{
   work.modified=true
   const discard=$('[data-do="endWork"]')
   if(discard)discard.hidden=false
-  if(f==='action')updateWorkAction()
+  if(f==='action'){
+   delete work.adoptedAction
+   updateWorkAction();refreshActionReview()
+  }else if((f==='title'||f==='reason')&&work.adoptedAction&&!$('#actionReview')?.firstChild)refreshActionReview()
   const hasPlan=!!work.report||!!work.action?.trim()
   const feedback=$('[data-do="analyse"]')
   feedback?.classList.toggle('white',hasPlan)
   if(feedback&&!work.report)feedback.innerHTML=icon('star',18)+'AI 피드백 받기'
  }
  if(obj===draft&&f==='after')$('#reasonNote').innerHTML=reflectionNote()
- if(!edit&&keys.includes(route))sync()
+ if(!edit&&keys.includes(route)){
+  const warning=$('#coursePrivacy')
+  if(warning)warning.innerHTML=coursePrivacy(obj)
+  // Commit complete text on change, never individual characters of a contact.
+  if(['before','after','memo'].includes(f))editingCourse=route
+  else sync()
+ }
 })
 document.addEventListener('toggle',e=>{
  const t=e.target
@@ -1231,10 +1295,14 @@ document.addEventListener('change',e=>{
   caseFilters[key]=e.target.value
   return refreshCases()
  }
+ if(editingCourse&&['before','after','memo'].includes(e.target.dataset?.field)){
+  sync(editingCourse);return
+ }
  if(e.target.id!=='saveProgress')return
  const enabled=e.target.checked
  const k=route
  if(!keys.includes(k))return
+ if(enabled&&reviewBeforeSave(state(k))){e.target.checked=false;return}
  saved[k]=enabled
  persist({key:k,value:enabled?state(k):null},()=>{
   notify(enabled?'이 기기에서 중간부터 이어 할 수 있어요.':'진행 저장을 껐어요. 연습은 계속할 수 있어요.')
@@ -1256,8 +1324,9 @@ document.addEventListener('click',e=>{
  const idKey=t.dataset.do,[a,b,i]=idKey.split(':')
  const key=activeKey(),s=state(key)
  if(s&&keys.includes(route)&&['pick','advance','previous','lab','answer'].includes(a))s.touched=progressFor(ui).tick()
- if(a==='quick'&&route.split('/')[0]==='try'){
-  const step=trialPage(trial,route.split('/')[1])
+ const resumeTrialHere=b==='continue'&&['home','home/intro','learn/lesson'].includes(route)&&trialReady()
+ if(a==='quick'&&(route.split('/')[0]==='try'||resumeTrialHere)){
+  const step=resumeTrialHere?'summary':trialPage(trial,route.split('/')[1])
   if(b==='continue'&&step==='summary'){
    const it=courseModel().items.find(x=>x.key==='lesson')
    if(it.active||it.done){location.hash=it.destination;return}
@@ -1325,6 +1394,7 @@ document.addEventListener('click',e=>{
  if(a==='confirmData')return applyData()
  if(a==='endWork')return askDelete('current')
  if(a==='discreet'){ui.discreet=!ui.discreet;render(false,'discreet');notify(ui.discreet?'업무 내용을 가렸어요.':'이 목록을 나가면 다시 가려져요.');return}
+ if(a==='reviewCaseText'&&keys.includes(route))return reviewBeforeSave(state(route))
  if(a==='redact')return maskEntry()
  if(a==='fieldnote'&&b==='save'&&reviewBeforeSave(plans.observation()))return
  if(a==='project'&&keys.includes(b)){
@@ -1584,8 +1654,18 @@ document.addEventListener('click',e=>{
   if(obj.action?.trim()&&obj.action!==val)return confirmBox('작성한 행동을 바꿀까요?',esc(val),'replaceAction','추천 행동으로 바꾸기')
   setAction(obj,val);return
  }
+ if(a==='keepAction'&&needsActionReview()){
+  if(modal.open)modal.close()
+  delete work.adoptedAction;refreshActionReview()
+  $('[name=action]')?.focus();return
+ }
+ if(a==='refreshAction'&&needsActionReview()){
+  if(modal.open)modal.close()
+  return showAdvice()
+ }
  if(a==='replaceAction'){
-  modal.close();setAction(edit||work,edit?nextAction(caseKey(edit),edit):work.suggestion);return
+  if(modal.open)modal.close()
+  setAction(edit||work,edit?nextAction(caseKey(edit),edit):work.suggestion);return
  }
  if(a==='saveWork'||a==='workNote')return workNote(a==='saveWork')
  if(a==='tab'){tab=b;recentlySaved=null;render(false,idKey);return}

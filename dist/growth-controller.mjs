@@ -45,8 +45,8 @@ export function growthPractice({ui,render,illustration,strategies,modal,confirmB
  }
  function persist(key,s){
   try{
-   if(s)progress.write(growthKey(key),s)
-   else progress.remove(growthKey(key))
+   if(s)return progress.write(growthKey(key),s)
+   progress.remove(growthKey(key))
    return true
   }catch{
    notify('브라우저의 저장 설정을 확인해 주세요. 이 화면에 쓴 내용은 그대로 남아 있어요.')

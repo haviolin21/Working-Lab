@@ -29,8 +29,8 @@ export function reportPractice({ui,render,notify,confirmBox,modal,popup}){
  function write(r,draft,final){
   const key=storageKey+':'+r.id
   try{
-   if(draft||final)progress.write(key,{draft,final})
-   else progress.remove(key)
+   if(!(draft||final))progress.remove(key)
+   else if(!progress.write(key,{draft,final}))return false
    Object.assign(lookup(r),{draft,final})
    return true
   }catch{notify('저장하지 못했어요. 이 탭에서 연습은 계속할 수 있어요.');return false}

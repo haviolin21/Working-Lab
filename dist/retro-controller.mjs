@@ -52,8 +52,8 @@ export function retrospective({ui,render,priorityLab,confirmBox,popup,modal,noti
  }
  function persist(key,s){
   try{
-   if(s)progress.write(retroKey(key),s)
-   else progress.remove(retroKey(key))
+   if(s)return progress.write(retroKey(key),s)
+   progress.remove(retroKey(key))
    return true
   }catch{notify('저장하지 못했어요. 브라우저 저장 설정을 확인해 주세요. 작성한 내용은 화면에 남아 있어요.');return false}
  }

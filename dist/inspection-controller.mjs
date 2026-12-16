@@ -18,8 +18,8 @@ export function inspectionPractice({ui,render,notify,modal,confirmBox,popup}){
  const isSaved=()=>equal(s,s.step===5?final:draft)
  function persist(d,f){
   try{
-   if(d||f)progress.write(inspectionKey,{draft:d,final:f})
-   else progress.remove(inspectionKey)
+   if(!(d||f))progress.remove(inspectionKey)
+   else if(!progress.write(inspectionKey,{draft:d,final:f}))return false
    draft=d;final=f
    return true
   }catch{

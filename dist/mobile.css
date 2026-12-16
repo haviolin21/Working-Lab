@@ -46,3 +46,25 @@
     .quick-page .q-facts>div {display:flex;align-items:center;justify-content:space-between;gap:6px}
   }
 }
+
+.ending :is(.decision-memo,.explain-result)>summary{min-height:44px;line-height:1.5;padding-block:10px;overflow-wrap:anywhere}
+.action-review p{color:inherit;line-height:1.6}
+.action-review .actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+.action-review .actions .btn{min-height:44px;white-space:normal;line-height:1.4}
+@media (max-width:760px) {
+  .ending .paired{grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0}
+  .ending .shift-compare>p{margin-block:8px;line-height:1.5}
+  .ending .shift-compare>p b{display:inline;margin-right:.5em}
+  .ending .shift-compare .review-shortcut,.ending details.advice-review>summary,.action-review .btn{height:auto;white-space:normal;overflow-wrap:anywhere}
+  .ending .save-result{margin-block:12px}
+  .ending .save-result .btn{min-height:48px}
+  .action-review .actions .btn{width:100%}
+  .action-review .actions{display:grid;grid-template-columns:minmax(0,1fr)}
+  .ending .decision-memo,.ending .explain-result{margin:0}
+  .ending .decision-memo textarea{min-height:88px}
+  @container (max-width:18.5rem){
+    .ending .paired{grid-template-columns:minmax(0,1fr)}
+    .trial-handoff,.trial-handoff.lead{padding:14px;grid-template-columns:minmax(0,1fr)}
+    .trial-handoff.lead h1{font-size:1.22rem}
+  }
+}

@@ -52,8 +52,8 @@ export function strategyPractice({ui,illustration,render,plans,modal,popup,confi
  }
  function write(key,v){
   try{
-   if(v)progress.write(strategyKey(key),v)
-   else progress.remove(strategyKey(key))
+   if(v)return progress.write(strategyKey(key),v)
+   progress.remove(strategyKey(key))
    return true
   }catch{
    notify('저장 설정을 확인해 주세요. 현재 작업은 이 화면에 남아 있어요.')

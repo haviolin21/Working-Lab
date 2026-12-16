@@ -77,8 +77,8 @@ export function planning({ui,ideas,render,modal,notify,confirmBox}){
  }
  function persist(key,v){
   try{
-   if(v)progress.write(key,v)
-   else progress.remove(key)
+   if(v)return progress.write(key,v)
+   progress.remove(key)
    return true
   }catch{notify('기록을 변경하지 못했어요. 브라우저 저장 설정을 확인해 주세요.');return false}
  }

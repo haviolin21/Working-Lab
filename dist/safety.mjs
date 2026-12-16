@@ -16,6 +16,20 @@ export function redact(text,found=new Set()){
  for(const [kind,re] of contacts)text=text.replace(re,()=>{found.add(kind);return '[가림]'})
  return text
 }
+// Inspect changed text only. An unchanged, older final report must not
+// prevent deleting its companion draft. Never put submitted text in an alert.
+export function changedContactKinds(value,previous){
+ const found=new Set()
+ function visit(v,old){
+  if(v===old)return
+  if(typeof v==='string')redact(v,found)
+  else if(v&&typeof v==='object'){
+   for(const [key,child] of Object.entries(v))visit(child,old?.[key])
+  }
+ }
+ visit(value,previous)
+ return [...found]
+}
 const personalFields=['title','reason','evidence','action','result','learn','after','before','basis','memo','question','tip','takeQuestion','place','seen','guess','other','try']
 export function reviewText(data){
  const found=new Set(),changes={}

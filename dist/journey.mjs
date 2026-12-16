@@ -21,10 +21,10 @@ export function learned(key,s,focus){
  return [...new Set([focus,...ids])].filter(id=>Object.hasOwn(lessons,id))
 }
 export function contrast(key,d,review=''){
- if(!d)return ''
+ if(!d)return review
  const metric={startup:'실제 출발',lesson:'기여이익',review:'밀린 문의'}[key]
  return `<section class="shift-compare"><p>${d.title} <span>가상 상황 · ${d.world}</span></p>
  <div class="paired">${[[d.selected,d.original], [d.final,d.after]].map(([name,outcome],i)=>`<div><small>${i?'지금 생각':'처음 생각'}</small><b>${name}</b><span>${metric} ${outcome.primary}</span><span>${outcome.detail.split(' · ')[0]}</span></div>`).join('')}</div>
  ${review}
- <p><b>처음 고른 근거</b> ${d.reason[0]}</p><p><b>확인한 결과</b> ${d.after.story}</p></section>`
+ <p><b>확인한 결과</b> ${d.after.story}</p></section>`
 }

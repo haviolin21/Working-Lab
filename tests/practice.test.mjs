@@ -46,7 +46,7 @@ async function lab(seed=[],initialRoute='discovery',locks){
   handlers.input({target:{id:'findTerm',dataset:{},value}})
   return nodes['#topicResult'].innerHTML
  }
- return {store,click,write,view,follow,err,save,search,header:()=>nodes['#header'].innerHTML}
+ return {store,click,write,view,follow,err,save,search,hide(){document.visibilityState="hidden";handlers.visibilitychange()},header:()=>nodes['#header'].innerHTML}
 }
 
 test('모든 발굴 방법의 진입 경로와 개념 검색을 연결하며 첫 화면은 진도를 만들지 않는다',async()=>{
@@ -2812,4 +2812,179 @@ test('WL-31 · 회의 옆에서 실험을 저장하고 두 결과를 다시 열�
  assert.deepEqual(b.store,a.store)
  b.click('ab:replace:transfer')
  assert.doesNotMatch(b.follow('meeting/saved'),/같은 조건의 실험 결정서 보기/)
+})
+
+function changeShipping(a){
+ a.write('field','title','무료배송을 다음 달에도 계속할까요?')
+ a.write('field','reason','방문자는 두 배지만 배송비를 뺀 이익은 아직 몰라요.')
+}
+test('업무 주제가 바뀌면 이전 추천을 검토하며 새 행동과 수동 입력은 구분한다',async()=>{
+ const a=await lab()
+ fillInspection(a);a.click('analyse');a.click('suggest')
+ changeShipping(a)
+ assert.match(a.click('workNote'),/이전 질문에서 고른 행동/)
+ a.click('close')
+ const changed=a.click('analyse')
+ assert.match(changed,/이전 질문에서 고른 행동/)
+ assert.match(a.click('saveWork'),/기존 행동 그대로 사용/)
+ assert.equal(a.store.size,0)
+ a.click('replaceAction')
+ const note=a.click('workNote')
+ assert.match(note,/내 판단 정리/)
+ assert.doesNotMatch(note,/수동과 자동/)
+ a.click('close')
+ a.write('field','title','상품 검수를 자동화할까요?')
+ a.write('field','reason','잘못 승인한 상품의 비율을 몰라요.')
+ a.click('analyse')
+ assert.match(a.click('workNote'),/이전 질문에서 고른 행동/)
+ a.click('keepAction')
+ a.click('saveWork')
+ const [r]=storedRecords(a)
+ assert.equal(r.basis,'정확도')
+ assert.doesNotMatch(r.action,/수동과 자동/)
+ assert.equal(r.adoptedAction,undefined)
+})
+test('다듬은 같은 추천과 직접 쓴 행동을 보호하고 미확인 추천은 탭 안에서만 유지한다',async()=>{
+ const a=await lab()
+ fillInspection(a);a.click('analyse');a.click('suggest')
+ a.write('field','reason','상품 하나씩 검수하는 시간이 오래 걸려요.')
+ assert.doesNotMatch(a.click('analyse'),/이전 질문에서 고른 행동/)
+ changeShipping(a);a.click('analyse');a.follow('home')
+ assert.match(a.follow('check'),/이전 질문에서 고른 행동/)
+ a.write('field','action','제가 직접 정한 기간과 주문을 비교해요.')
+ assert.match(a.click('workNote'),/제가 직접 정한 기간/)
+ a.click('close');a.click('saveWork')
+ assert.match(storedRecords(a)[0].action,/제가 직접 정한 기간/)
+})
+test('체험 후 홈과 개념 화면에서 4단계로 이어가며 처음부터 시작도 선택할 수 있다',async()=>{
+ for(const route of ['home','learn/lesson','try/summary']){
+  const a=await lab()
+  a.follow('try');a.click('quick:pick:2');a.follow('try/visitors')
+  a.click('quick:conversion:2');a.click('quick:retry:conversion');a.click('quick:conversion:0')
+  a.follow('try/mix');a.click('quick:mixCheck:0');a.follow('try/summary');a.click('quick:review:2')
+  const page=a.follow(route)
+  if(route!=='try/summary')assert.match(page,/체험 답으로 이어가기.*기초부터 다시 하기/s)
+  assert.match(a.click('quick:continue'),/4 \/ 13/)
+  assert.equal(a.store.size,0)
+  a.save()
+  const {draft}=JSON.parse(a.store.get('working-lab:first-release:1'))
+  assert.equal(draft.first,2);assert.equal(draft.conversion,0);assert.equal(draft.attempts.conversion,2)
+  assert.equal(draft.trialReview,2)
+  assert.doesNotMatch(a.follow('home'),/quick:continue/)
+ }
+ const a=await lab()
+ trialSummary(a,2);a.click('quick:review:0');a.follow('home')
+ assert.match(a.click('start:lesson:guided'),/1 \/ 13/)
+ assert.match(a.follow('try/summary'),/답은 따로 유지해요/)
+})
+test('체험은 기존 쿠폰 실습과 저장본을 덮어쓰지 않고 다른 사례를 마친 홈에서도 바로 연결된다',async()=>{
+ for(const type of ['startup','case']){
+  const seed=[['working-lab:first-release:1',JSON.stringify({records:[{type,id:'existing',date:'2026-01-01',first:1}]})]]
+  const a=await lab(seed);trialSummary(a,0);a.click('quick:review:1')
+  if(type==='startup')assert.match(homeTop(a),/체험 답으로 이어가기/)
+  else{
+   assert.match(a.follow('home'),/따로 유지/)
+   assert.doesNotMatch(a.view(),/quick:continue/)
+   assert.doesNotMatch(a.follow('learn/lesson'),/quick:continue/)
+  }
+  assert.deepEqual([...a.store],seed)
+ }
+})
+test('쿠폰 결과에서 1천원 판단과 2천원 가정, 채점과 재연습을 분리한다',async()=>{
+ for(const choice of [0,1,2]){
+  const a=await lab()
+  a.follow('try');a.click('quick:pick:2');a.follow('try/visitors')
+  a.click('quick:conversion:2');a.click('quick:retry:conversion');a.click('quick:conversion:0')
+  a.follow('try/mix');a.click('quick:mixCheck:0')
+  a.follow('try/summary');a.click('quick:review:2');a.click('quick:continue')
+  for(const cmd of ('pick:unit:1 advance pick:test:1 advance advance pick:exp:2 advance pick:outcome:'+choice+' advance pick:final:0 pick:ground:0 advance pick:transfer:0 advance lab:choice:1 advance lab:reason:2 lab:probe:1 advance lab:revise:0 advance').split(' '))a.click(cmd)
+  const html=a.view()
+  assert.match(html,/첫 답 정답 4개 · 다시 풀어 맞힌 문제 1개 · 답과 해설 보기.*추천 판단 2개/s)
+  if(choice===1){assert.doesNotMatch(html,/추천과 달랐던 판단/);continue}
+  assert.match(html,/추천과 달랐던 판단 1개.*1,000원 쿠폰.*2,000원 쿠폰.*다시 풀어 맞힌 1문제.*학습 기록 저장/s)
+  assert.match(a.click('retryOne:outcome:lesson'),/실험 결과 해석 복습/)
+  assert.match(a.click('retryPick:outcome:1'),/추천과 일치/)
+  assert.equal(a.click('close'),html)
+  assert.equal(a.store.size,0)
+  a.click('logCase')
+  const [r]=storedRecords(a)
+  assert.equal(r.outcome,choice)
+  assert.match(a.follow('records/'+r.id),/추천과 달랐던 판단 1개/)
+ }
+})
+
+test('기본 실습의 처음 생각과 진행 저장에 연락처를 포함하지 않는다',async()=>{
+ const a=await lab()
+ a.follow('lesson')
+ a.write('field','before','담당자 lab@example.org')
+ a.save()
+ assert.equal(a.store.size,0)
+ assert.match(a.view(),/이메일/)
+ assert.doesNotMatch(a.view(),/lab@example/)
+ a.click('redact')
+ assert.match(a.view(),/담당자 \[가림\]/)
+ assert.equal(a.store.size,0)
+ a.save()
+ const prev=[...a.store]
+ a.write('field','before','가상 전화 010-0000-0000')
+ a.click('pick:first:1')
+ assert.deepEqual([...a.store],prev)
+ assert.match(a.view(),/저장을 멈췄어요/)
+ a.write('field','before','연락처를 빼고 진행')
+ a.click('pick:first:2')
+ assert.match([...a.store.values()].join(''),/연락처를 빼고/)
+})
+test('응용 실습과 프로젝트의 가상 연락처는 저장 직전에 막고 원문을 경고에 넣지 않는다',async()=>{
+ for(const kind of ['experiment','goals']){
+  const a=await lab()
+  const labCase=kind==='experiment'
+  a.follow(labCase?'experiment':'goals/lesson')
+  if(labCase){a.click('ab:problem:0');a.click('ab:evidence:0')}
+  const fill=v=>a.write(labCase?'abField':'goal',labCase?'hypothesis':'objective',v)
+  fill('예시 lab@example.org')
+  if(!labCase)a.click('goal:next')
+  const save=labCase?'ab:save':'goal:save'
+  const warning=a.click(save)
+  assert.equal(a.store.size,0)
+  assert.match(warning,/이메일/)
+  assert.doesNotMatch(warning,/lab@example.org/)
+  a.click('close')
+  if(!labCase)a.click('goal:prev');else a.follow('experiment')
+  assert.match(a.view(),/lab@example.org/)
+  fill('구매 결과를 비교해요')
+  if(!labCase)a.click('goal:next')
+  a.click(save)
+  assert.match([...a.store.values()].join(''),/구매 결과를 비교해요/)
+ }
+})
+test('학습 완료 메모를 가린 뒤 명시적으로 저장하고 재방문해도 원문은 남지 않는다',async()=>{
+ const a=await lab()
+ trialSummary(a,2);a.click('quick:review:2');a.click('quick:continue')
+ for(const cmd of 'pick:unit:1 advance pick:test:1 advance advance pick:exp:2 advance pick:outcome:0 advance pick:final:0 pick:ground:0 advance pick:transfer:0 advance lab:choice:1 advance lab:reason:2 lab:probe:1 advance lab:revise:0 advance'.split(' '))a.click(cmd)
+ a.write('field','memo','이유는 qa@example.org 에서 문의')
+ assert.match(a.click('logCase'),/개인정보/)
+ assert.doesNotMatch(a.view(),/qa@example/)
+ assert.match(a.click('redact'),/이유는 \[가림\]/)
+ assert.equal(a.store.size,0)
+ a.click('logCase')
+ const [r]=storedRecords(a)
+ const b=await lab(a.store,'records/'+r.id)
+ assert.match(b.view(),/이유는 \[가림\]/)
+ assert.doesNotMatch([...b.store.values()].join(''),/qa@example/)
+})
+test('탭을 떠날 때 진행 저장이 켜진 글만 보존하며 연락처가 생기면 마지막 안전한 진도를 유지한다',async()=>{
+ const a=await lab()
+ a.follow('lesson')
+ const enter=text=>a.write('field','before',text)
+ enter('직접 쓴 첫 생각');a.hide()
+ assert.equal(a.store.size,0)
+ a.save()
+ enter('기여이익을 먼저 확인해요.');a.hide()
+ const checkpoint=[...a.store]
+ assert.match(checkpoint[0][1],/기여이익을 먼저/)
+ enter('가상 연락처 qa@example.org');a.hide()
+ assert.deepEqual([...a.store],checkpoint)
+ const b=await lab(a.store,'lesson')
+ assert.match(b.view(),/기여이익을 먼저/)
+ assert.doesNotMatch(b.view(),/qa@example/)
 })

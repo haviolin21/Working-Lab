@@ -25,7 +25,7 @@ export function experimentPractice({ui,render,notify,modal,popup,confirmBox}){
  function persist(d,f){
   try{
    if(!d&&!f)progress.remove(experimentKey)
-   else progress.write(experimentKey,{draft:d,final:f})
+   else if(!progress.write(experimentKey,{draft:d,final:f}))return false
    draft=d;final=f;return true
   }catch{notify('저장하지 못했어요. 이 탭에서 실습은 계속할 수 있어요.');return false}
  }

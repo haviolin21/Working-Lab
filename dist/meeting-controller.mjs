@@ -19,7 +19,7 @@ export function meetingPractice({ui,render,notify,modal,confirmBox,popup,experim
  function persist(d,f){
   try{
    if(!d&&!f)progress.remove(meetingKey)
-   else progress.write(meetingKey,{draft:d,final:f})
+   else if(!progress.write(meetingKey,{draft:d,final:f}))return false
    draft=d;final=f
    return true
   }catch{notify('이 브라우저에 저장하지 못했어요. 이 탭에서 계속할 수 있어요.');return false}

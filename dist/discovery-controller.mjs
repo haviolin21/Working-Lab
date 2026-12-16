@@ -47,7 +47,7 @@ function track(m,{ui,illustration,render,notify,confirmBox,modal}){
   }
   if(action==='save'){
    const snapshot=restoreIdea(k,s,m)
-   try{progress.write(ideaKey(k,m),{version:1,data:snapshot})}
+   try{if(!progress.write(ideaKey(k,m),{version:1,data:snapshot}))return}
    catch{return notify('저장할 수 없어요. 이 브라우저의 저장 설정을 확인해 주세요.')}
    saved[k]=snapshot
    render(false,focus)

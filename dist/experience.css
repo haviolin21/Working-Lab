@@ -487,3 +487,15 @@ html:has(.idea-bar){--dock-space:calc(76px + var(--safe-bottom))}
  .work-coach .pill{padding:8px 12px}
  .work-coach .coach-links{gap:0}
 }
+
+/* Show the two possible starting points before asking for another decision. */
+.trial-handoff{display:grid;grid-template-columns:minmax(0,1fr) minmax(12rem,auto);gap:20px;align-items:center;background:#edf7f4;border:1px solid #cce7de;padding:24px;border-radius:20px;margin-block:20px;color:#153c34;overflow-wrap:anywhere}
+.trial-handoff.lead{padding:clamp(20px,4vw,48px);margin-top:0}
+.trial-handoff :is(h1,h2){line-height:1.32;letter-spacing:-.035em;margin:8px 0;font-size:clamp(1.25rem,2vw,1.65rem)}
+.trial-handoff h1{font-size:clamp(1.5rem,3vw,2.15rem)}
+.trial-handoff p{font-size:1rem;line-height:1.6;color:#355852;margin:0;max-width:32em}
+.trial-ways{display:grid;gap:8px;min-width:0}
+.trial-ways :is(.btn,.plain){min-height:44px;white-space:normal;justify-content:center;line-height:1.4;text-align:center}
+@media(max-width:46rem){
+ .trial-handoff,.trial-handoff.lead{grid-template-columns:minmax(0,1fr);padding:18px;gap:14px}
+}

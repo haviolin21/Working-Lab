@@ -1,5 +1,6 @@
 // One monotonic clock per running app. Timestamps live alongside the explicit
 // snapshot, never in a second record. Older snapshots have no timestamp.
+import {changedContactKinds} from './safety.mjs'
 const clocks=new WeakMap()
 export function progressFor(ui){
  if(clocks.has(ui))return clocks.get(ui)
@@ -28,10 +29,16 @@ export function progressFor(ui){
  function write(key,value){
   const savedAt=tick()
   unchanged(key)
+  const kinds=changedContactKinds(value,JSON.parse(known.get(key)??'null'))
+  if(kinds.length){
+   ui.contactWarning?.(kinds)
+   return false
+  }
   const raw=JSON.stringify({...value,savedAt})
   localStorage.setItem(key,raw)
   known.set(key,raw)
   times.set(key,savedAt)
+  return true
  }
  function remove(key){
   unchanged(key)

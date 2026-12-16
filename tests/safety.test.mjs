@@ -27,3 +27,25 @@ test('일반 날짜와 가상 지표는 유지하고 연락처 패턴만 여러 
  assert.equal(redact('2026-12-14 / 12,345건 / 전환율 2.5%'),'2026-12-14 / 12,345건 / 전환율 2.5%')
  assert.equal(redact('02-000-0000, +82 10 0000 0000, 010.0000.0000, team+qa@example.com'),'[가림], [가림], [가림], [가림]')
 })
+
+import {changedContactKinds} from '../dist/safety.mjs'
+import {progressFor} from '../dist/progress.mjs'
+test('변경된 중첩 입력에만 보호 절차를 적용하며 원문과 이전 저장 상태를 보존한다',()=>{
+ const previous={draft:{items:['일반 메모']},final:{note:'old@example.invalid'}}
+ const next={draft:{items:['user@example.org','010-0000-0000','user@example.org']},final:{...previous.final}}
+ assert.deepEqual(changedContactKinds(next,previous),['이메일','전화번호'])
+ assert.deepEqual(changedContactKinds({draft:null,final:{...previous.final}},previous),[])
+ assert.deepEqual(changedContactKinds({units:[1000,2000],amount:'300만 원, 0.8%p'},null),[])
+ let raw=JSON.stringify(previous),warned
+ globalThis.localStorage={getItem:()=>raw,setItem:(k,v)=>raw=v}
+ try{
+  const p=progressFor({contactWarning:kinds=>warned=kinds})
+  p.read('qa')
+  assert.equal(p.write('qa',next),false)
+  assert.deepEqual(warned,['이메일','전화번호'])
+  assert.deepEqual(JSON.parse(raw),previous)
+  assert.equal(p.write('qa',{draft:null,final:previous.final}),true)
+  assert.equal(JSON.parse(raw).draft,null)
+  assert.deepEqual(JSON.parse(raw).final,previous.final)
+ }finally{delete globalThis.localStorage}
+})
