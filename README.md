@@ -1,12 +1,33 @@
 # Working Lab
 
-실무를 처음 접하는 사람과 일하는 방식을 돌아보고 싶은 실무자가 가상 사례로 의사결정을 연습하는 공간입니다.
+작은 가게의 쿠키 한 개부터 시작해 일할 때 무엇을 확인하고 어떻게 결정할지 배우는 실무 학습 공간입니다. 모든 수업은 가상의 상황과 숫자로 구성했습니다.
 
-[Working Lab](https://working-lab.yuntaek-ha.workers.dev/) · [쇼핑몰 쿠폰 1분 체험](https://working-lab.yuntaek-ha.workers.dev/#try) · [학습 로드맵](https://working-lab.yuntaek-ha.workers.dev/#roadmap)
+[Working Lab](https://working-lab.yuntaek-ha.workers.dev/) · [실무 기초 수업 7강](https://working-lab.yuntaek-ha.workers.dev/#study) · [쿠폰 1분 체험](https://working-lab.yuntaek-ha.workers.dev/#try) · [학습 로드맵](https://working-lab.yuntaek-ha.workers.dev/#roadmap)
 
-**내가 지금 일을 제대로 하고 있을까? 다음에는 어떻게 더 잘할 수 있을까?**
+현재 공개 버전은 **v5.3**입니다.
 
-현재 공개 버전은 **v4.7.1**입니다. 각 실습에서 마지막으로 저장한 진도는 같은 브라우저에서 다시 열 수 있습니다.
+## v5.3 · 그림을 따라 배우는 실무 기초 수업
+
+[쿠키 한 개를 팔면 얼마가 남을까요?](https://working-lab.yuntaek-ha.workers.dev/#study/lesson) 첫 수업에서 판매 가격과 한 개당 비용을 구분합니다. [할인한 날과 비교하기](https://working-lab.yuntaek-ha.workers.dev/#study/lesson/example)에서는 판매량을 세 개, 네 개, 다섯 개로 바꿔 봅니다. 수량이 늘어도 전체 금액이 줄 수 있는 이유를 그림으로 확인하고 쇼핑몰 쿠폰에 같은 방법을 적용합니다.
+
+| 수업 | 공부할 질문 |
+| --- | --- |
+| [쇼핑몰 쿠폰](https://working-lab.yuntaek-ha.workers.dev/#study/lesson) | 더 팔았는데 왜 덜 남을까요? |
+| [고객 문의](https://working-lab.yuntaek-ha.workers.dev/#study/review) | 문의가 줄면 일도 줄까요? |
+| [러닝 모임](https://working-lab.yuntaek-ha.workers.dev/#study/startup) | 관심을 보인 사람이 실제로도 올까요? |
+| [상품 검수](https://working-lab.yuntaek-ha.workers.dev/#study/inspection) | 어떤 실수를 놓쳤고 누가 불편할까요? |
+| [보고서 검토](https://working-lab.yuntaek-ha.workers.dev/#study/reports) | 숫자가 좋아졌다면 무엇을 더 확인해야 할까요? |
+| [실험 설계](https://working-lab.yuntaek-ha.workers.dev/#study/experiment) | 가입이 늘면 다시 오는 사람도 늘까요? |
+| [실무 회의](https://working-lab.yuntaek-ha.workers.dev/#study/meeting) | 동료의 우려를 고려하면 어디까지 공개할 수 있을까요? |
+
+수업마다 개념을 익히고 예시를 같이 풀어 본 뒤 새로운 상황과 업무 예문으로 정리합니다. 버튼을 누르거나 답을 고르지 않아도 풀이를 볼 수 있습니다. 직접 연습할 준비가 되면 각 수업의 마지막에서 해당 실습으로 이동하세요.
+
+- 읽음 표시는 수업 끝에서 직접 표시할 때만 이 브라우저에 저장합니다. 같은 곳에서 해제할 수 있습니다.
+- 그림에서 바꿔 본 조건은 같은 탭에서만 유지되고 새로고침하면 초기화됩니다. 실습 답안과 점수에 반영되지 않습니다.
+- 이전 실습 기록과 작성 중인 내용은 기존의 저장 방식을 따릅니다. [성장 기록](https://working-lab.yuntaek-ha.workers.dev/#records)에서 확인하세요. 기기 간 동기화는 지원하지 않습니다.
+- 공개 전 자동 검사 280개를 통과했습니다. 일곱 수업의 기본 및 변경 화면 총 30개를 7가지 화면 폭과 2가지 글자 크기에서 점검했습니다.
+
+## 이전 버전의 변경 사항
 
 ## v4.7.1 · 체험 이어가기와 저장 전 확인
 

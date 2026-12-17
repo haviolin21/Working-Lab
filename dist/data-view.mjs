@@ -1,5 +1,5 @@
 import {periods} from './data-store.mjs'
-const names={mine:'내 실제 업무와 회고',observations:'내 관찰 노트',basic:'기본 사례와 가상 업무',applied:'응용 사례 진도와 결과',projects:'프로젝트 노트와 계획'}
+const names={mine:'내 실제 업무와 회고',observations:'내 관찰 노트',reading:'기초 수업 읽음 표시',basic:'기본 사례와 가상 업무',applied:'응용 사례 진도와 결과',projects:'프로젝트 노트와 계획'}
 export const periodLabel=n=>n?n+'일':'직접 삭제할 때까지'
 const removeSession=act=>act('clearData:session','이 탭의 연습 끝내기','plain red')
 export function dataView(snapshot,temporary,{link,act,icon,esc},feedback){
@@ -34,5 +34,5 @@ export const actions={
  observation:['관찰 노트를 지울까요?','이 브라우저의 내 관찰 노트와 이 탭에서 수정하던 관찰 내용만 지워요.'],
  drafts:['임시 글을 비울까요?','이 탭에서 작성 중인 업무 글과 기록 수정본을 모두 지워요. 이미 저장한 내용은 바뀌지 않아요.'],
  session:['이 탭의 연습을 끝낼까요?','저장하지 않은 모든 답과 글을 지우고 홈으로 돌아가요. 저장한 기록과 설정은 남아요.'],
- all:['모든 기록을 삭제할까요?','모든 사례의 진도, 노트, 업무와 회고, 설정, 이 탭의 작성 내용을 지워요. 다른 탭의 미저장 글은 별도로 정리해 주세요.']
+ all:['모든 기록을 삭제할까요?','기초 수업의 읽음 표시, 모든 사례의 진도, 노트, 업무와 회고, 설정, 이 탭의 작성 내용을 지워요. 다른 탭의 미저장 글은 별도로 정리해 주세요.']
 }

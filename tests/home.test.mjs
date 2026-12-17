@@ -19,31 +19,41 @@ function see(data={},rows=[]){
  const page=dashboard(model,rows,ui)
  assert.doesNotMatch(page,/undefined|NaN|Infinity/)
  assert.equal((page.match(/<h1>/g)||[]).length,1)
- assert.equal((page.match(/class="btn"/g)||[]).length,1)
+ assert.equal((page.match(/class="btn"/g)||[]).length,model.first?0:1)
  return {model,page,menu:catalogue(model,ui),hero:page.split('</section>')[0]}
 }
-test('첫 화면에서 서비스 목적과 연습 순서가 체험 문제보다 먼저 보이며 이어하기와 회고를 가리지 않는다',()=>{
- const {hero}=see()
- const labels=['<h1>사례로 배우는 <em>실무 의사결정</em></h1>','상황 읽기','직접 선택','해설 확인','체험 문제','쿠폰을 또 줄까요?', '1분 체험 시작하기']
+test('첫 방문은 기초 수업부터 안내하고 직접 결정은 체험을 열어 진행한다',()=>{
+ const {hero,page}=see()
+ assert.match(hero,/실무 기초 수업.*쿠키 한 개를 팔면.*첫 수업 시작하기/s)
+ assert.doesNotMatch(hero,/quick:|정답|오답|20%/)
+ assert.match(page,/<details class="cl-try"><summary>/)
+ const trial=page.split('<details class="cl-try">')[1]
+ const labels=['나의 쇼핑몰','1분 실무 체험','주문이 늘었어요','돈도 더 남았을까요?', '500건','600건','2,000원씩',
+  'quick:guess:0','quick:guess:1','quick:read','선택 없이 풀이 보기','<details class="d-direct">','주문이 <em>20%</em> 늘었어요','다음 주 쿠폰은 어떻게 할까요?','quick:pick:0','quick:pick:1','quick:pick:2']
  let prev=-1
  for(const label of labels){
-  const pos=hero.indexOf(label)
+  const pos=trial.indexOf(label,prev+1)
   assert.ok(pos>prev,label)
   prev=pos
  }
- assert.doesNotMatch(hero,/<details|<dialog|hidden>사례로/)
+ assert.doesNotMatch(trial.split('<details')[0],/quick:pick:|팀장|20%|정답|오답/)
+ assert.doesNotMatch(hero,/60만 원|240만 원|300만 원|기여이익|1분 체험 시작하기/)
+ assert.match(page,/<details class="d-more"><summary>전체 실습/)
+ assert.doesNotMatch(page,/<details class="d-more" open/)
  for(const returning of [see({startup:draft()}),see({},records),see({},[{id:'x',title:'내 업무',due:today}])]){
-  assert.doesNotMatch(returning.hero,/lab-intro|1분 체험 시작하기/)
+  assert.doesNotMatch(returning.hero,/d-scene|quick:pick:|1분 체험 시작하기/)
  }
 })
 
-test('첫 방문에는 세 가지 사례, 카드별 시작 버튼 하나, 직접 연습과 실전은 추가 선택지',()=>{
+test('목차와 체험 외에 기존 사례 세 개와 실전 진입은 접어 둔다',()=>{
  const {hero,menu,page}=see()
- assert.match(hero,/주문이 20% 늘었어요/)
- assert.match(hero,/href="#try".*1분 체험 시작하기/)
+ assert.match(page,/주문이 <em>20%<\/em> 늘었어요/)
+ assert.equal((page.match(/data-do="quick:pick:/g)||[]).length,3)
  assert.equal((hero.match(/<a /g)||[]).length,1)
+ assert.match(hero,/href="#study\/lesson"/)
+ assert.equal((page.match(/class="cl-row"/g)||[]).length,7)
  assert.match(page,/href="#learn\/startup"/)
- assert.ok(page.indexOf('href="#try"')<page.indexOf('href="#learn/startup"'))
+ assert.ok(page.indexOf('class="d-more"')<page.indexOf('href="#learn/startup"'))
  assert.equal((page.match(/class="study-tile /g)||[]).length,3)
  assert.equal((menu.match(/개념부터 배우기<\/a>/g)||[]).length,3)
  assert.equal((menu.match(/<details class="mode-options">/g)||[]).length,3)

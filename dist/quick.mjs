@@ -1,15 +1,15 @@
+import {decision,explanation,decide,coached,alternatives,workedExample} from './first-decision.mjs'
 // Trial answers stay separate until the user explicitly begins a fresh lesson.
 import {choices,insight,support,probeFeedback,recap} from './trial-explainer.mjs'
 import {books} from './study.mjs'
-import {data,calc,fmt,rate} from './case.mjs'
+import {data,calc,fmt} from './case.mjs'
 const {event,baseline}=data
 const actual=calc(event.coupon,event.orders)
 const money=n=>n%10000?fmt(n)+'원':fmt(n/10000)+'만 원'
-const change=rate(event.orders-baseline.orders,baseline.orders)
 const terms=(label,n,amount)=>`<div><b>${label}</b><span>${fmt(n)}건 × ${money(amount)}</span><strong>${money(n*amount)}</strong>
  <div class="q-bar" aria-hidden="true"><i style="width:${n*amount/Math.max(actual.total,actual.ref)*100}%"></i></div></div>`
 const options=[event.orders,actual.need,800]
-export const quickStart=()=>({pick:-1,index:0,probe:{},review:-1,week:1,lastScreen:''})
+export const quickStart=()=>({guided:false,guess:-1,pick:-1,afterCost:-1,index:0,probe:{},review:-1,week:1,lastScreen:''})
 const on=b=>'aria-pressed="'+b+'"'
 function comparison(n){
  const row=calc(event.coupon,n),max=Math.max(actual.ref,row.total)
@@ -22,6 +22,12 @@ function comparison(n){
 const nextFields={visitors:'conversion',mix:'mixCheck'}
 export const probeField=step=>Object.hasOwn(nextFields,step)?nextFields[step]:null
 export function trialPage(s,step){
+ if(step==='learn'&&(s.guided||s.pick>=0))return 'learn'
+ if(s.guided){
+  if(step==='why')return 'why'
+  if(step==='decide'&&!s.probe.tried)return 'decide'
+  if(s.pick<0)return 'why'
+ }
  if(s.pick<0||!['visitors','mix','summary'].includes(step))return ''
  if(step==='visitors'||s.probe.conversion==null)return 'visitors'
  return step==='mix'||s.probe.mixCheck==null?'mix':'summary'
@@ -48,30 +54,46 @@ function probe(s,ui,it,step){
  ${v===undefined?'':probeFeedback(s,field,q,ui)}
  </article></div>`
 }
+// One optional check after seeing cost. The original choice and the later
+// review after comparing visitors are independent, and only those enter a lesson.
+function afterCost(s,act){
+ const hints=[
+  `같은 쿠폰으로 지난주만큼 남기려면 ${fmt(actual.need)}건이 필요해요. 이번 주보다 ${fmt(actual.need-event.orders)}건 더 팔 수 있을까요?`,
+  `할인액을 ${money(data.trial.coupon)}으로 줄이고 ${fmt(event.orders)}건을 팔면 지난주와 같은 ${money(calc(data.trial.coupon,event.orders).total)}이 남아요. 주문 수가 유지될지는 확인해야 해요.`,
+  '가게에 온 사람이 늘기만 해도 주문은 늘 수 있어요. 두 주의 방문자 100명 중 몇 명이 샀는지 비교해 보세요.'
+ ]
+ const answered=s.afterCost>=0
+ if(s.probe.tried)return answered?`<p class="d-after-note">금액을 확인한 뒤 고른 답 · <b>${choices[s.afterCost]}</b></p>`:''
+ return `<details class="q-expand d-recheck" ${answered?'open':''}><summary>내 판단 다시 정리하기 · 선택</summary>
+ <div class="d-rethink">
+ <h2 id="d-reask">지금도 같은 선택을 할까요?</h2>
+ <div role="group" aria-labelledby="d-reask" class="d-replies">${['같은 쿠폰','조건 변경','더 확인'].map((label,i)=>act('quick:after:'+i,label,'d-response',on(i===s.afterCost))).join('')}</div>
+ <div id="d-reason" role="status">${answered?`<strong>${s.pick===s.afterCost?'처음 판단을 유지했어요.':'처음과 다른 선택을 했어요.'}</strong> ${hints[s.afterCost]}`:''}</div>
+ </div></details>`
+}
 export function quick(s,ui,it,step){
+ if(step==='learn')return workedExample(s,ui)
+ if(step==='why')return explanation(s,ui)
+ if(step==='decide')return decide(s,ui)
  if(step)return probe(s,ui,it,step)
  const {act,link}=ui,done=s.pick>=0,n=options[s.index]
- return `<div class="narrow quick-page">
- <div class="q-top"><span>Working Lab <i>/</i> 1분 체험${done?' 완료':''}</span>${link('home','홈으로','plain')}</div>
+ const top=`<div class="q-top"><span>Working Lab <i>/</i> 1분 체험${done?' 완료':''}</span>${link('home','홈으로','plain')}</div>`
+ if(!done)return `<div class="shell d-alone">${top}${decision(ui,true)}</div>`
+ if(s.guided)return coached(s,ui,(it.active||it.done?`<div class="q-stage">${resume(it,ui)}</div>`:'')+routes(ui))
+ return `<div class="narrow quick-page d-outcome${s.afterCost<0&&!s.open&&!s.probe.tried?" d-reveal":""}">${top}
  <article class="panel">
- ${!done?`<div class="q-intro"><div><small>쇼핑몰 운영 · 가상 사례</small>
- <h1>주문이 ${change} 늘었어요.<br>쿠폰을 또 줄까요?</h1></div>
- <img src="basket.webp" alt="" width="450" height="300"></div>
- <p>이번 주에는 모든 주문에 ${money(event.coupon)}씩 할인해 줬어요. 목표는 상품을 팔고 남는 돈을 늘리는 거예요.</p>
- <div class="q-facts"><div>지난주 주문<strong>${baseline.orders}건</strong></div><div>이번 주 주문<strong>${event.orders}건</strong></div><div>변화<strong>+${change}</strong></div></div>
- <h2>지금은 어떻게 하시겠어요?</h2>
- <div class="q-choices">${choices.map((v,i)=>act('quick:pick:'+i,`<span>${'ABC'[i]}</span>${v}`,'q-choice')).join('')}</div>
- <p class="q-note">처음에는 예상만 해 보세요. 체험은 이 탭에서만 이어지고 새로고침하면 초기화돼요.</p>`:
- `<div class="q-mine"><small>내 선택 · ${choices[s.pick]}</small>${act('quick:reset',s.probe.tried?'처음부터 다시':'다시 선택','plain')}</div>
+ <div class="q-mine"><small>내 선택 · ${choices[s.pick]}</small>${act('quick:reset',s.probe.tried?'처음부터 다시':'첫 답 수정','plain')}</div>
  <h1 id="quick-result" tabindex="-1">${fmt(event.orders-baseline.orders)}건 더 팔았는데<br>${money(-actual.diff)} 덜 남았어요.</h1>
 
  <div class="q-maths">${terms('지난주',baseline.orders,data.unit)}${terms('이번 주',event.orders,actual.unit)}</div>
  ${insight(s.pick)}
+ ${alternatives()}
+ ${afterCost(s,act)}
  <div class="q-dock wl-bridge">
- <b>주문이 늘어난 건 쿠폰 덕분일까요?</b><small>방문자 수와 손님 구성을 두 문제로 비교해 보세요.</small>
- ${link('try/visitors','방문자 수로 확인하기 · 3분')}
+ ${link('try/learn','쿠폰 덕분인지 살펴보기')}
+ ${link('try/visitors','방문자 수로 확인하기 · 3분','plain')}
  </div>
- <aside class="q-meaning"><b>오늘 배운 개념 · 기여이익</b><p>매출에서 원가와 배송비처럼 주문에 따라 드는 비용을 뺀 돈이에요. 월세 같은 고정비는 아직 빼지 않았어요.</p></aside>
+ <details class="q-expand"><summary>남는 돈은 어떻게 계산하나요?</summary><div class="q-foot"><b>기여이익</b><p>매출에서 쿠폰값과 원가, 배송비처럼 주문에 따라 드는 비용을 빼요. 월세 같은 고정비는 아직 빼지 않았어요.</p></div></details>
  <details class="q-expand" ${s.open?'open':''}><summary>몇 건을 팔면 지난주만큼 남을까요?</summary>
  <div class="q-sim"><div class="q-choices" role="group" aria-label="쿠폰 사용 주문 수">${options.map((v,i)=>act('quick:amount:'+i,v+'건','q-amount',on(s.index===i))).join('')}</div>
  ${comparison(n)}
@@ -81,7 +103,7 @@ export function quick(s,ui,it,step){
  </details>
 
  ${it.active||it.done?`<div class="q-stage">${resume(it,ui)}</div>`:''}
- ${routes(ui)}`}
+ ${routes(ui)}
  </article>
  </div>`
 }

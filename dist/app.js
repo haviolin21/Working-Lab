@@ -1,4 +1,7 @@
 import {KEY,OBS,POLICY,inventory,retention,expire,erase,withLock,periods} from './data-store.mjs'
+import {readChapters,readingKeys,markChapter} from './reading.mjs'
+import {comparison as studyComparison} from './course-figures.mjs'
+import {studyPage,studyLink,locationInCourse} from './course.mjs'
 import {dataView,actions as deleteActions,periodLabel} from './data-view.mjs'
 import {esc,localRoute,reviewText,privateEntry} from './safety.mjs'
 import {recordStore,sameValue} from './record-store.mjs'
@@ -25,7 +28,7 @@ import {road,learned,contrast} from './journey.mjs'
 import {practiceFigure,adjust,priceGraphic,warmFigure} from './visuals.mjs'
 import {steps} from './startup.mjs'
 import {roadmap,mapPanel,topicBody,areas,levelGuide,findCases,filterTypes,relatedPlan} from './roadmap.mjs'
-import {overview,dashboard,trialHandoff,catalogue,catalogueItems,caseResults,illustration} from './dashboard.mjs'
+import {overview,dashboard,introHome,trialHandoff,catalogue,catalogueItems,caseResults,illustration} from './dashboard.mjs'
 import {primerFor,exampleBody} from './primer.mjs'
 import {data,fmt,calc} from './case.mjs'
 import {keys,curricula,books,pageOf,move,gotoField,promptFor,answer,evidence,pickSummary,recommended,caseKey} from './study.mjs'
@@ -80,6 +83,10 @@ function confirmBox(t,txt,key,yes='삭제하기'){popup(t,`<p>${txt}</p><div cla
 function nav(){
  const v=route.split('/')[0]
  const navItems=[['home','홈','홈'],['roadmap','학습 로드맵','로드맵'],['cases','사례 탐색','사례'],['concepts','개념 사전','사전'],['records','성장 기록','기록']]
+ if(v==='study'){
+  $('#header').innerHTML=`<div class="shell d-nav cl-nav"><a class="brand" href="#home"><img src="mark.svg" alt="">Working Lab</a><div class="d-nav-items">${link('home','홈으로','d-records')}${link('records','성장 기록','d-secondary')}</div></div>`
+  return
+ }
  if(v==='try'){$('#header').innerHTML='';return}
  const mode=keys.includes(v)&&state(v).complete?'result':(['try','learn','inspection','reports','experiment','meeting',...keys,...courses.map(c=>c[0]),'fieldnote'].includes(v)?'practice':'browse')
  if(mode==='practice'){
@@ -122,8 +129,14 @@ function practiceOverview(){
 }
 const trialReady=()=>trial.review>=0&&trialPage(trial,'summary')==='summary'
 function home(){
- return dashboard(courseModel(),records,{...practiceOverview(),orientation,trialScreen:trial.pick>=0?trial.lastScreen:null,
-  trialReviewed:trial.review>=0,trialReady:trialReady(),intro:route==='home/intro'})
+ const model=courseModel(),page={...practiceOverview(),orientation,trialScreen:(trial.pick>=0||trial.guided)?trial.lastScreen:null,
+  trialAnswer:trialChoices[trial.pick],canRepick:!trial.guided&&trial.pick>=0&&!trial.lastScreen&&!trial.probe.tried,
+  trialReviewed:trial.review>=0,trialReady:trialReady(),intro:route==='home/intro'}
+ if(introHome(model,page)&&!trialReady()){
+  $('#header').innerHTML=`<div class="shell d-nav"><a class="brand" href="#home" aria-current="page"><img src="mark.svg" alt="">Working Lab</a>
+  <div class="d-nav-items">${link('study','수업 목차','d-records')}${link('roadmap','로드맵','d-secondary')}${link('concepts','개념 사전','d-secondary')}${link('records',icon('notebook',18)+'성장 기록','d-records')}</div></div>`
+ }
+ return dashboard(model,records,page)
 }
 const courseModel=()=>overview(state,records,today())
 let caseFilters={},mapKey=''
@@ -343,6 +356,13 @@ const controllers=[ideas,plans,strategies,growthLab,priorityLab,retroLab]
 let projectKey='',trial=quickStart()
 const preferred={}
 function project(key=projectKey){return selectedProject(controllers,key,preferred)}
+function reopenDecision(i){
+ const exercise=$('.cl-try')
+ if(exercise)exercise.open=true
+ const direct=$('.d-direct')
+ if(direct)direct.open=true
+ $(`[data-do="quick:pick:${i}"]`)?.focus()
+}
 function tryPage(){
  const it=courseModel().items.find(x=>x.key==='lesson')
  return quick(trial,ui,it,trialPage(trial,route.split('/')[1]))
@@ -428,6 +448,8 @@ function refreshRecords(){
  try{records=storage.read().records}catch{}
 }
 window.addEventListener('storage',event=>{
+ const showsReading=['study','home','home/intro','roadmap','cases','records'].includes(route)||route.startsWith('study/')
+ if(readingKeys.includes(event.key)&&showsReading&&!modal.open)return render(false)
  if(event.key===OBS&&!event.newValue&&!plans.fieldPending())plans.forgetObservation()
  if(route==='data'&&!modal.open)render(false)
  if(event.key!==KEY&&event.key!==null)return
@@ -438,7 +460,7 @@ window.addEventListener('storage',event=>{
   if(modal.open)modal.close()
   location.hash='records';return
  }
- if((route==='records'||route==='home')&&!modal.open)render(false)
+ if((route==='records'||route==='home'||event.key===null&&showsReading)&&!modal.open)render(false)
 })
 function conceptDetail(id){
  const a=lessons[id]
@@ -750,6 +772,7 @@ function emptyResults(hasProgress){
   const hint=tab==='case'?'기본 사례를 마친 뒤 ‘학습 기록 저장’을 누르면 여기에 표시돼요.':'다른 분류를 선택하거나 전체 기록을 확인해 보세요.'
   return `<div class="empty panel"><h2>‘${filters.find(([k])=>k===tab)[1]}’에 해당하는 기록이 없어요.</h2><p>${hint}</p>${act('tab:all','전체 기록 보기','btn white')}</div>`
  }
+ if(!hasProgress&&ui.read?.size)return '<p class="hint record-hint">수업의 읽음 표시는 위에 있어요. 나중에 직접 연습하고 ‘학습 기록 저장’을 누르면 이곳에서 내 답을 다시 볼 수 있어요.</p>'
  if(hasProgress)return '<p class="hint record-hint">기본 사례를 마친 뒤 ‘학습 기록 저장’을 누르거나 업무 계획을 저장하면 여기에 표시돼요.</p>'
  return `<div class="empty panel">${box('notebook','mint')}<h2>첫 기록을 남겨 보세요.</h2><p>연습이 끝나면 ‘학습 기록 저장’을 눌러 보세요. 따로 글을 쓰지 않아도 돼요.</p><div class="actions">${link('cases','사례 연습')}${link('check','업무 점검','btn white')}</div></div>`
 }
@@ -859,6 +882,7 @@ function recordList(){
  const basic=keys.filter(k=>saved[k])
  return `<div class="narrow list">${title('성장 기록','저장한 연습 결과와 업무 계획을 다시 보고, 해 본 일과 배운 점을 남겨 보세요.')}
  ${privacyTools()}
+ ${studyLink(ui)}
  ${reviewCount?act('jumpReview','복습할 문제 '+reviewCount+'개 보기 '+icon('arrow',16),'btn white jump-review'):''}
  ${storageIssue?'<p class="privacy-alert">일부 기록을 불러오지 못했어요. <a href="#data">저장 상태 확인</a></p>':''}
  ${pending}${progress||basic.length?'<h2 class="record-heading">저장한 진도와 실습 자료</h2>':''}
@@ -1094,22 +1118,47 @@ function workNote(save){
   },()=>{writing=false})
  }else popup('내 판단 정리',paragraph(esc(work.title),esc(work.reason))+carry(work)+(work.evidence?paragraph('더 확인할 근거',esc(work.evidence)):'')+(q?paragraph('결정 전에 확인할 질문',q)+'<p>'+esc(work.report.tip)+'</p>':'')+paragraph('다음 행동',esc(work.action?.trim()||'아직 정하지 않았어요.'))+`<p>다시 볼 날짜 · ${dateText(work.due)}</p><p class="hint">이 탭에서는 이어서 쓸 수 있어요. 마쳤다면 작성한 글을 지울 수 있어요.</p><div class="actions">${act('close','계속 작성','btn white')}${act('endWork','작성 내용 지우기','plain red')}</div>`)
 }
+let readingPosition=null
+// Only the display changes. Revisit this example in the same tab to see the same comparison.
+ui.views=new Map()
 function render(newPage=false,focusKey=''){
+ ui.read=readChapters()
+ ui.bookmark=readingPosition
+ const opened=newPage?[]:['.d-more','.cl-try','.cl-question','.cl-alternatives'].filter(selector=>main.querySelector(selector)?.open)
  const top=window.scrollY
  const section=route.split('/')[0]
  if(section==='learn'&&!newPage&&$('.extra-primer'))scratch.extra=$('.extra-primer').open
  nav()
  main.classList.toggle('direct-mode',keys.includes(section)&&!guided())
- const pages={home,data:managePage,meeting:()=>meetingLab.page(route),experiment:()=>experimentLab.page(route),reports:()=>reportLab.page(route),inspection:()=>inspection.page(route),try:tryPage,roadmap:pathPage,discovery:()=>ideas.page(route),goals:()=>plans.page(route),strategy:()=>strategies.page(route),growth:()=>growthLab.page(route),priority:()=>priorityLab.page(route),retro:()=>retroLab.page(route),fieldnote:plans.fieldPageView,cases,learn,startup:exercise,lesson:exercise,review:exercise,concepts:dictionary,records:edit?detail:recordList,check}
+ const pages={home,study:()=>studyPage(route,ui,courseModel()),data:managePage,meeting:()=>meetingLab.page(route),experiment:()=>experimentLab.page(route),reports:()=>reportLab.page(route),inspection:()=>inspection.page(route),try:tryPage,roadmap:pathPage,discovery:()=>ideas.page(route),goals:()=>plans.page(route),strategy:()=>strategies.page(route),growth:()=>growthLab.page(route),priority:()=>priorityLab.page(route),retro:()=>retroLab.page(route),fieldnote:plans.fieldPageView,cases,learn,startup:exercise,lesson:exercise,review:exercise,concepts:dictionary,records:edit?detail:recordList,check}
  main.innerHTML=(Object.hasOwn(pages,section)?pages[section]:home)()
+ for(const selector of opened){
+  const detail=main.querySelector(selector)
+  if(detail)detail.open=true
+ }
  document.title=edit&&privateEntry(edit)?'내 업무 기록 · Working Lab':section==='home'?'Working Lab · 사례로 배우는 실무 의사결정':(main.querySelector('h1')?.innerText.replaceAll('\n',' ')||'비즈니스 학습 공간')+' · Working Lab'
  if(newPage){main.focus({preventScroll:true});window.scrollTo(0,0)}
  else{if(focusKey&&/^[a-zA-Z0-9:_-]+$/.test(focusKey))document.querySelector(`[data-do="${focusKey}"]`)?.focus({preventScroll:true});window.scrollTo(0,top)}
 }
+// Return from a catalogue item in the same tab without losing the expanded list.
+let openedFromHome=null
 function changePage(){
  if(modal.open)modal.close()
  if(route.startsWith('cases/')||location.hash==='#home'||location.hash===''||keys.includes(route)&&state(route).complete)caseFilters={}
- const target=localRoute(location.hash.slice(1))
+ let target=localRoute(location.hash.slice(1))
+ if(target.startsWith('study/')){
+  const next=locationInCourse(target)
+  if(next)readingPosition=next
+  else{
+   target='study'
+   if(typeof history!=='undefined')history.replaceState(null,'','#study')
+  }
+ }
+ const origin=main.querySelector('.d-more')
+ const fromList=origin?.open&&Array.from(origin.querySelectorAll('a')).some(a=>a.hash==='#'+target)
+ const previousListItem=openedFromHome
+ const restoreList=!!previousListItem&&target==='home'&&previousListItem===route
+ openedFromHome=fromList?target:null
  pendingData=null
  const inDictionary=path=>path==='concepts'||path.startsWith('concepts/')
  if(target.split('/')[0]==='inspection'){
@@ -1165,6 +1214,15 @@ function changePage(){
   s.started=true;sync()
  }
  render(true)
+ if(restoreList){
+  const list=main.querySelector('.d-more')
+  if(list){
+   list.open=true
+   const lastLink=Array.from(list.querySelectorAll('a')).find(a=>a.hash==='#'+previousListItem)
+   if(lastLink){lastLink.focus({preventScroll:true});lastLink.scrollIntoView({block:'center'})}
+  }
+ }
+ if(route==='try/why'||route==='try/learn'||(route==='try'&&trial.pick>=0))$('#quick-result')?.focus({preventScroll:true})
  if(route==='records'&&recentlySaved)focusRecordElement($('[data-recent-save]'))
  if(!modal.open&&story!=='saved'){
   if(area==='reports')reportLab.returnToAnswer()
@@ -1324,9 +1382,69 @@ document.addEventListener('click',e=>{
  const idKey=t.dataset.do,[a,b,i]=idKey.split(':')
  const key=activeKey(),s=state(key)
  if(s&&keys.includes(route)&&['pick','advance','previous','lab','answer'].includes(a))s.touched=progressFor(ui).tick()
+ if(a==='demonstrate'){
+  const current=locationInCourse(route)
+  if(current?.step!==1||current.chapter.id!==b)return
+  const next=studyComparison(b,ui.views.get(b)).next
+  ui.views.set(b,next)
+  const region=main.querySelector('#cf-observation')
+  if(!region)return render(false,idKey)
+  const updated=studyComparison(b,next)
+  region.innerHTML=updated.html
+  t.textContent=updated.action
+  const frame=region.parentElement,rect=frame.getBoundingClientRect()
+  if(rect.height<=window.innerHeight-16){
+   if(rect.top<0||rect.bottom>window.innerHeight)frame.scrollIntoView({block:'nearest'})
+  }else if(e.detail&&rect.top<0){
+   // At large text sizes the new comparison may be a full screen above the control.
+   region.scrollIntoView({block:'start'})
+  }
+  return
+ }
+ if(a==='reading'){
+  const current=locationInCourse(route)
+  if(current?.step!==2||current.chapter.id!==b||!['on','off'].includes(i)||writing)return
+  const original=route
+  writing=true
+  withLock(()=>markChapter(localStorage,b,i==='on'),result=>{
+   writing=false
+   if(!result.success)return notify('읽음 표시를 저장하지 못했어요. 브라우저의 저장 설정을 확인해 주세요.')
+   if(route===original)render(false,'reading:'+b+':'+(i==='on'?'off':'on'))
+   else if(['home','study','records','roadmap','cases'].includes(route))render(false)
+  })
+  return
+ }
+ if(a==='quick'&&['home','home/intro','try'].includes(route)&&trial.pick<0&&(b==='read'||b==='guess'&&/^[01]$/.test(i))){
+  trial.guided=true
+  trial.guess=b==='read'?-1:Number(i)
+  location.hash='try/why'
+  return
+ }
+ if(a==='quick'&&['home','home/intro'].includes(route)&&b==='repick'&&trial.pick>=0&&!trial.lastScreen&&!trial.probe.tried){
+  const last=trial.pick
+  trial=quickStart()
+  render(true)
+  reopenDecision(last)
+  return
+ }
+ if(a==='quick'&&b==='pick'&&['home','home/intro'].includes(route)&&trial.pick<0&&/^[012]$/.test(i)){
+  trial.pick=Number(i)
+  location.hash='try'
+  return
+ }
  const resumeTrialHere=b==='continue'&&['home','home/intro','learn/lesson'].includes(route)&&trialReady()
  if(a==='quick'&&(route.split('/')[0]==='try'||resumeTrialHere)){
   const step=resumeTrialHere?'summary':trialPage(trial,route.split('/')[1])
+  if(step==='why'&&b==='reguess'&&trial.pick<0){
+   trial=quickStart()
+   location.hash='try'
+   return
+  }
+  if(step==='decide'&&b==='pick'&&/^[012]$/.test(i)){
+   trial.pick=Number(i)
+   location.hash='try'
+   return
+  }
   if(b==='continue'&&step==='summary'){
    const it=courseModel().items.find(x=>x.key==='lesson')
    if(it.active||it.done){location.hash=it.destination;return}
@@ -1378,13 +1496,19 @@ document.addEventListener('click',e=>{
    $('.q-explain .q-meaning')?.scrollIntoView?.({block:'center'})
    return
   }
-  const last=trial.pick
+  if(b==='after'&&trial.pick>=0&&/^[012]$/.test(i)&&!trial.probe.tried){
+   trial.afterCost=Number(i)
+   render(false,idKey)
+   $('#d-reason')?.scrollIntoView?.({block:'nearest'})
+   return
+  }
+  const last=trial.guided?-1:trial.pick
   if(b==='reset')trial=quickStart()
   else if(['pick','amount'].includes(b)&&['0','1','2'].includes(i))trial[b==='pick'?'pick':'index']=Number(i)
   if(b==='amount')trial.open=true
   render(b!=='amount',b==='amount'?idKey:'')
   if(b==='pick')$('#quick-result')?.focus({preventScroll:true})
-  if(b==='reset')$(`[data-do="quick:pick:${last}"]`)?.focus()
+  if(b==='reset'&&last>=0)reopenDecision(last)
   if(b==='amount')$('.q-output')?.scrollIntoView?.({block:'nearest'})
   return
  }
@@ -1438,7 +1562,7 @@ document.addEventListener('click',e=>{
  }
  if(a==='restore')return adjust(t,scratch,true)
  if(a==='close'){pendingData=null;return modal.close()}
- if(a==='privacy')return popup('학습과 기록 저장','<p>기록은 이 브라우저에만 저장해요. 공용 기기에서는 저장을 피하고, 사용 후 임시 글을 지워 주세요.</p>'+act('openData','내 데이터 관리','plain')+'<details><summary>항목별로 무엇이 남나요?</summary><p>기본 사례에서 진행 저장을 켜면 답과 입력한 이유가 이 브라우저에 남아요. 결과 화면에서 학습 기록 저장을 누르면 진도를 지우고 답과 해설을 성장 기록에 남겨요. 상품 검수와 회원가입 실험은 각각 기본 사례와 별도로 진행 중인 진도 한 건과 결정서 한 장을 저장할 수 있어요. 결정서를 저장하면 해당 진도는 지워져요. 실무 회의는 불러온 실험 수치와 첫 결정을 포함해 진도 한 건과 회의록 한 장을 저장할 수 있어요. 회의록을 저장하면 회의 진도를 지워요. 보고서 검토에서는 보고서별로 중간 진도와 완성한 검토본을 한 건씩 저장할 수 있어요. 검토본 저장 시 해당 보고서의 중간 진도는 지워져요. 아이디어 발굴은 사례와 방법별로 한 장씩, 목표 카드와 실행 계획서, 성장 메모, 우선순위 결정서, 회고 노트는 각각 사례별로 한 장씩 저장할 수 있어요. 내 관찰 노트는 한 장을 고쳐 써요. 저장 버튼을 누른 내용만 남아요. 새로 저장하면 이전 내용을 덮어써요. 저장하지 않은 진행 상황과 답은 새로고침하면 사라져요.</p></details><p>업무 점검 AI는 이 기기 안에서 짧은 문장의 주제와 근거를 분류하고, 알맞은 질문을 골라 줘요. 입력한 문장을 외부로 보내거나 학습에 사용하지 않아요.</p><p>공용 기기에는 저장하지 마세요. 다른 기기와 동기화되지 않으며 브라우저 데이터를 지우면 기록이 사라져요.</p>')
+ if(a==='privacy')return popup('학습과 기록 저장','<p>기록은 이 브라우저에만 저장해요. 기초 수업은 ‘이 수업을 다 읽었어요’를 누를 때만 읽음 표시를 저장해요. 각 수업의 마지막 화면에서 해제할 수 있어요. 공용 기기에서는 저장을 피하고, 사용 후 임시 글을 지워 주세요.</p>'+act('openData','내 데이터 관리','plain')+'<details><summary>항목별로 무엇이 남나요?</summary><p>기본 사례에서 진행 저장을 켜면 답과 입력한 이유가 이 브라우저에 남아요. 결과 화면에서 학습 기록 저장을 누르면 진도를 지우고 답과 해설을 성장 기록에 남겨요. 상품 검수와 회원가입 실험은 각각 기본 사례와 별도로 진행 중인 진도 한 건과 결정서 한 장을 저장할 수 있어요. 결정서를 저장하면 해당 진도는 지워져요. 실무 회의는 불러온 실험 수치와 첫 결정을 포함해 진도 한 건과 회의록 한 장을 저장할 수 있어요. 회의록을 저장하면 회의 진도를 지워요. 보고서 검토에서는 보고서별로 중간 진도와 완성한 검토본을 한 건씩 저장할 수 있어요. 검토본 저장 시 해당 보고서의 중간 진도는 지워져요. 아이디어 발굴은 사례와 방법별로 한 장씩, 목표 카드와 실행 계획서, 성장 메모, 우선순위 결정서, 회고 노트는 각각 사례별로 한 장씩 저장할 수 있어요. 내 관찰 노트는 한 장을 고쳐 써요. 저장 버튼을 누른 내용만 남아요. 새로 저장하면 이전 내용을 덮어써요. 저장하지 않은 진행 상황과 답은 새로고침하면 사라져요.</p></details><p>업무 점검 AI는 이 기기 안에서 짧은 문장의 주제와 근거를 분류하고, 알맞은 질문을 골라 줘요. 입력한 문장을 외부로 보내거나 학습에 사용하지 않아요.</p><p>공용 기기에는 저장하지 마세요. 다른 기기와 동기화되지 않으며 브라우저 데이터를 지우면 기록이 사라져요.</p>')
  if(a==='start'){
   const target=state(b)
   target.guided=i!=='direct'

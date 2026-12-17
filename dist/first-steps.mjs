@@ -14,9 +14,12 @@ export function firstSteps(key){
  <div><p>${meaning}</p><p class="wl-sample">${example}</p><p><b>결정하기 전에</b> ${question}</p></div></details>`
 }
 export function resumeTrial(stage,reviewed=false){
- if(stage==null||!['','visitors','mix','summary'].includes(stage))return null
+ if(stage==null||!['','why','learn','decide','visitors','mix','summary'].includes(stage))return null
  const row={
   '':['1분 체험 완료','100건 더 팔고도','왜 덜 남았을까요?','체험 결과 다시 보기'],
+  why:['1분 체험 · 결과 보기','더 많이 팔면','돈도 더 남을까요?','쿠폰 풀이 다시 보기'],
+  learn:['쿠폰 효과 살펴보기','주문이 늘어난 건','쿠폰 덕분일까요?','풀이 이어 읽기'],
+  decide:['3분 실습 · 첫 결정','다음 주에도','쿠폰을 줄까요?','쿠폰 결정 이어가기'],
   visitors:['3분 실습 · 1/2','방문자 100명 중','몇 명이 샀을까요?','방문자 비교 이어가기'],
   mix:['3분 실습 · 2/2','전체 구매율은','왜 내려갔을까요?','고객 구성 이어가기'],
   summary:reviewed?['3분 실습 완료','첫 선택과 지금,','무엇이 달라졌나요?','내 판단 다시 보기']

@@ -146,7 +146,7 @@ test('로드맵 선택과 필터 변경은 진도를 만들지 않는다. 개념
   for(const k of keys)assert.ok(shortcuts.includes('#growth/'+k))
  }
  follow('#home')
- assert.match(main.innerHTML,/1분 체험 시작하기/)
+ assert.match(main.innerHTML,/quick:pick:0/)
  assert.equal(writes,0)
  follow('#cases')
  assert.match(main.innerHTML,/사례 7개/)

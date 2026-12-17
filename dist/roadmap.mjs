@@ -1,3 +1,4 @@
+import {studyLink} from './course.mjs'
 import {meetingTile} from './meeting-view.mjs'
 import {meetingCase} from './meeting.mjs'
 import {experimentTile} from './experiment-view.mjs'
@@ -152,6 +153,7 @@ export function roadmap(model,selected,ui,illustration){
  return `<div class="shell route-page">
  <div class="path-header"><h1>학습 로드맵</h1>${link('cases','사례 탐색'+icon('arrow',17),'section-link')}</div>
  <p class="lead">기본 사례 3개로 판단을 연습하고 프로젝트 실습에서 아이디어부터 회고까지 이어가세요. 실험 설계, 실무 회의, 보고서 검토, 상품 검수는 따로 시작할 수 있는 응용 사례예요.</p>
+ ${studyLink(ui)}
  ${resumePractice(model,ui)}
  <div id="courseMap">${mapPanel(model,selected,ui,illustration)}</div>
  <div class="path-foot"><span>${icon('clock',16)}기본 사례 전체 약 ${time}분 · 실전만 마친 사례도 완료로 표시해요.</span>${act('privacy','진도 저장 안내','plain')}</div>

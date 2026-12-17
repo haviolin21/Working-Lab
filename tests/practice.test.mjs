@@ -1,5 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {chapters} from '../dist/course-content.mjs'
+import {comparison as lessonView} from "../dist/course-figures.mjs"
 import {freshIdea,restoreIdea,ideaKey,storyKeys,stories} from '../dist/discovery.mjs'
 import {methods,methodKeys,methodRoute,methodHome,subjectsByCase,contextFor,rateOf} from '../dist/sources.mjs'
 import {goals,goalKey,baseline,restoreGoal} from '../dist/goals.mjs'
@@ -18,7 +20,8 @@ import {decision as retroSource, freshRetro, facts, restoreRetro, reportText, re
 let run=0
 async function lab(seed=[],initialRoute='discovery',locks){
  const handlers={},listen=(name,cb)=>handlers[name]=cb
- const main={querySelector(){return null},classList:{toggle(){}},focus(){}}
+ const directory={open:false,querySelectorAll(){return []}}
+ const main={querySelector(selector){return selector==='.d-more'&&this.innerHTML?.includes('class="d-more"')?directory:null},classList:{toggle(){}},focus(){}}
  const modal={showModal(){this.open=true},close(){this.open=false},querySelector(){return null}}
  const err={textContent:'',scrollIntoView(){}},store=new Map(seed),toasts={classList:{add(){},remove(){}}}
  const nodes={main,dialog:modal,'#actionError':err,'#workError':err,'#error':err,'#coaching details':{},'#advice':{},'[name=action]':{focus(){}},'#findTerm':{},'#topicResult':{},'#header':{},'.idea-error':err,'#toast':toasts}
@@ -46,7 +49,7 @@ async function lab(seed=[],initialRoute='discovery',locks){
   handlers.input({target:{id:'findTerm',dataset:{},value}})
   return nodes['#topicResult'].innerHTML
  }
- return {store,click,write,view,follow,err,save,search,hide(){document.visibilityState="hidden";handlers.visibilitychange()},header:()=>nodes['#header'].innerHTML}
+ return {store,click,write,view,follow,err,save,search,directory,hide(){document.visibilityState="hidden";handlers.visibilitychange()},header:()=>nodes['#header'].innerHTML}
 }
 
 test('모든 발굴 방법의 진입 경로와 개념 검색을 연결하며 첫 화면은 진도를 만들지 않는다',async()=>{
@@ -670,14 +673,14 @@ test('손상된 회고를 안전하게 복원하고 저장 실패 후에도 회�
 
 test('1분 체험의 가정과 계산은 풀던 쿠폰 사례와 저장한 진도를 건드리지 않는다',async()=>{
  const {follow,view,store,click}=await lab()
- assert.match(follow('home'),/href="#try"/)
+ assert.match(follow('home'),/quick:pick:0/)
  for(const i of [0,1,2]){
   follow('try')
   assert.match(click('quick:pick:'+i),/60만 원 덜 남아요/)
   assert.match(view(),/href="#try\/visitors"/)
   assert.match(click('quick:amount:1'),/평소와 같아요/)
   assert.match(click('quick:amount:2'),/20만 원 더 남아요/)
-  assert.match(click('quick:reset'),/주문이 20% 늘었어요/)
+  assert.match(click('quick:reset'),/주문이 <em>20%<\/em> 늘었어요/)
  }
  assert.equal(store.size,0)
  follow('cases')
@@ -777,8 +780,8 @@ test('소개를 다시 열어도 하던 프로젝트와 기존 저장 기록을 
  assert.match(baseline,/측정 지표 이어서 하기/)
  assert.match(baseline,/href="#home\/intro"/)
  const intro=follow('home/intro')
- assert.match(intro,/사례로 배우는 <em>실무 의사결정/)
- assert.equal(intro.match(/href="#try"/g)?.length,1)
+ assert.match(intro,/1분 실무 체험/)
+ assert.equal(intro.match(/data-do="quick:pick:/g)?.length,3)
  assert.doesNotMatch(intro,/href="#home\/intro"/)
  assert.equal(follow('home'),baseline)
  assert.deepEqual([...store],before)
@@ -787,8 +790,8 @@ test('소개를 다시 열어도 하던 프로젝트와 기존 저장 기록을 
 test('첫 방문과 쿠폰 체험에서 답을 바꿔도 비교 기준과 진도가 유지된다',async()=>{
  const {follow,click,store}=await lab()
  const home=follow('home')
- assert.equal(home.match(/href="#try"/g)?.length,1)
- assert.match(home,/주문이 20% 늘었어요/)
+ assert.equal(home.match(/data-do="quick:pick:/g)?.length,3)
+ assert.match(home,/주문이 <em>20%<\/em> 늘었어요/)
  follow('try')
  assert.match(click('quick:pick:0'),/내 선택 · 같은 쿠폰을 또 줘요/)
  assert.match(click('quick:amount:1'),/class="q-expand" open/)
@@ -974,7 +977,7 @@ test('체험을 다시 시작하거나 근거를 고치면 이전 재판단은 �
  follow('try/visitors');click('quick:conversion:0')
  assert.doesNotMatch(follow('try/summary'),/다시 고른 답/)
  follow('try');click('quick:reset')
- assert.match(follow('home'),/1분 체험 시작하기/)
+ assert.match(follow('home'),/quick:pick:0/)
  assert.equal(store.size,0)
 })
 test('사례 탐색에서 기본 세 가지와 응용 네 가지를 순서대로 찾아갈 수 있다',async()=>{
@@ -1005,6 +1008,15 @@ test('홈 본문 세 프로젝트의 31개 목적지가 올바른 첫 질문을 
   assert.match(home,new RegExp('data-do="project:'+key+'"[^>]*aria-pressed="true"'))
   const links=new Set(Array.from(home.matchAll(/href="#([^"]+)"/g),m=>m[1]))
   for(const [path,title] of targets){
+   if(path==='try'){
+    const direct=a
+    assert.match(direct.click('quick:pick:1'),/내 선택 · 쿠폰 조건/)
+    assert.equal(location.hash,'#try')
+    assert.equal(direct.store.size,0)
+    direct.click('quick:reset');direct.follow('home')
+    visited.add(path)
+    continue
+   }
    assert.ok(links.has(path),path)
    if(visited.has(path))continue
    const page=a.follow(path)
@@ -1075,7 +1087,7 @@ test('체험에서 가정한 주문량과 첫 답은 홈·사전 왕복 후에�
  assert.match(a.view(),/20만 원 더 남아요/)
  assert.equal(a.store.size,0)
  const b=await lab([...a.store])
- assert.match(b.follow('home'),/1분 체험 시작하기/)
+ assert.match(b.follow('home'),/quick:pick:0/)
  assert.doesNotMatch(b.follow('try'),/내 선택 ·/)
 })
 
@@ -1090,7 +1102,7 @@ test('H01 · 열람과 답변을 구분하고 네 응용 실습의 저장한 위
  for(const [route,answer,save,cta] of appliedActions){
   const a=await lab()
   a.follow(route)
-  assert.match(homeTop(a),/1분 체험 시작하기/,route)
+  assert.match(homeTop(a),/첫 수업 시작하기/,route)
   a.follow(route);a.click(answer)
   assert.ok(homeTop(a).includes(cta),route)
   assert.equal(a.store.size,0)
@@ -2185,7 +2197,7 @@ for(const [k,steps] of Object.entries(paths36))for(const mode of ['guided','dire
 
 test('U01 · 포트폴리오에서 바로 여는 열일곱 경로는 빈 저장소에서 해당 과제로 시작한다',async()=>{
  const links={
-  '':/1분 체험 시작하기/, cases:/사례 탐색/, check:/오늘 어떤 결정을/, concepts:/개념이나 고민 검색/,
+  '':/quick:pick:0/, cases:/사례 탐색/, check:/오늘 어떤 결정을/, concepts:/개념이나 고민 검색/,
   experiment:/가입을 5단계에서/, 'growth/startup':/어디서 변화가/, inspection:/자동 검수를 확대/,
   'learn/lesson':/쇼핑몰 쿠폰/, 'learn/review':/고객 문의/, 'learn/startup':/러닝 모임/,
   meeting:/새 가입 화면을 어디까지/, 'priority/startup':/딱 하나만/, records:/첫 기록을 남겨/,
@@ -2987,4 +2999,377 @@ test('탭을 떠날 때 진행 저장이 켜진 글만 보존하며 연락처가
  const b=await lab(a.store,'lesson')
  assert.match(b.view(),/기여이익을 먼저/)
  assert.doesNotMatch(b.view(),/qa@example/)
+})
+
+test('v5.0 · 세 선택 모두 홈에서 한 번에 결과로 가며 돌아오면 바꾸거나 이어볼 수 있다',async()=>{
+ for(const i of [0,1,2]){
+  const a=await lab([],'home')
+  assert.match(a.header(),/성장 기록/)
+  assert.doesNotMatch(a.view().split('class="d-more"')[0],/60만 원|기여이익|1분 체험 시작하기/)
+  assert.match(a.click('quick:pick:'+i),/100건 더 팔았는데[\s\S]+60만 원 덜 남았어요/)
+  assert.equal(location.hash,'#try')
+  const first=a.view()
+  assert.match(a.follow('home'),/체험 결과 다시 보기/)
+  assert.equal(a.follow('try'),first)
+  a.follow('home')
+  assert.match(a.click('quick:repick'),/quick:pick:0/)
+  assert.notEqual(a.click('quick:pick:'+((i+1)%3)),first)
+  assert.equal(a.store.size,0)
+ }
+})
+test('v5.0 · 방문자 비교를 시작한 뒤에는 홈에서 이전 답을 지우지 않고 이어간다',async()=>{
+ const a=await lab([],'home')
+ a.click('quick:pick:2')
+ a.follow('try/visitors')
+ a.click('quick:conversion:0')
+ const home=a.follow('home')
+ assert.match(home,/방문자 비교 이어가기/)
+ assert.doesNotMatch(home,/quick:repick|data-do="quick:pick:/)
+ assert.match(a.follow('try/visitors'),/quick:conversion:0"[^>]*aria-pressed="true"/)
+ assert.equal(a.store.size,0)
+})
+test('v5.1 · 첫 판단, 금액 확인 후의 의견, 방문자 비교 후의 판단 27개 조합을 분리한다',async()=>{
+ const labels=['같은 쿠폰을 또 줘요','쿠폰 조건을 바꿔 봐요','판단할 근거가 더 필요해요']
+ for(let i=0;i<3;i++)for(let j=0;j<3;j++)for(let k=0;k<3;k++){
+  const a=await lab([],'home')
+  const result=a.click('quick:pick:'+i)
+  for(const text of ['500건 × 6,000원','300만 원','600건 × 4,000원','240만 원','60만 원 덜 남았어요'])assert.ok(result.includes(text))
+  const changed=a.click('quick:after:'+j)
+  assert.ok(changed.includes(i===j?'처음 판단을 유지했어요':'처음과 다른 선택을 했어요'))
+  assert.ok(changed.includes(['이번 주보다 150건','지난주와 같은 300만 원','방문자 100명'][j]))
+  assert.ok(changed.includes('내 선택 · '+labels[i]))
+  assert.match(changed,new RegExp('quick:after:'+j+'"[^>]*aria-pressed="true"'))
+  a.follow('try/visitors');a.click('quick:conversion:0')
+  a.follow('try/mix');a.click('quick:mixCheck:0')
+  a.follow('try/summary')
+  const end=a.click('quick:review:'+k)
+  assert.ok(end.includes('처음 내 선택 <strong>'+labels[i]))
+  assert.ok(end.includes('금액을 확인한 뒤 <strong>'+labels[j]))
+  assert.ok(end.includes('다시 고른 답 <strong>'+labels[k]))
+  assert.equal(a.store.size,0)
+  a.click('quick:continue');a.save()
+  const {draft}=JSON.parse(a.store.get('working-lab:first-release:1'))
+  assert.equal(draft.first,i)
+  assert.equal(draft.trialReview,k)
+  assert.equal(Object.hasOwn(draft,'afterCost'),false)
+ }
+})
+test('v5.1 · 체험만 다시 시작할 때 중간 판단을 초기화하고 단독 주소에서도 선택을 건너뛸 수 있다',async()=>{
+ const a=await lab([],'try')
+ a.click('quick:pick:0');a.click('quick:after:2')
+ a.click('quick:reset')
+ assert.doesNotMatch(a.click('quick:pick:1'),/처음과 다른 선택을 했어요|aria-pressed="true"[^>]*>더 확인/)
+ a.follow('try/visitors');a.click('quick:conversion:0')
+ assert.doesNotMatch(a.follow('try'),/quick:after:|확인한 뒤 고른 답/)
+ a.follow('try/mix');a.click('quick:mixCheck:0')
+ assert.doesNotMatch(a.follow('try/summary'),/금액을 확인한 뒤/)
+ assert.equal(a.store.size,0)
+})
+
+test('v5.1 · 새 탭은 실습 목록을 접고, 목록에서 연 사례로부터 돌아올 때만 펼친다',async()=>{
+ const a=await lab([],'')
+ assert.equal(a.directory.open,false)
+ a.directory.open=true
+ let focused=false,scrolled=false
+ a.directory.querySelectorAll=()=>[{hash:'#inspection',focus(){focused=true},scrollIntoView(){scrolled=true}}]
+ a.follow('inspection')
+ a.directory.open=false
+ a.follow('home')
+ assert.equal(a.directory.open,true)
+ assert.ok(focused&&scrolled)
+ a.directory.open=false
+ a.follow('check')
+ a.follow('home')
+ assert.equal(a.directory.open,false)
+ assert.equal(a.store.size,0)
+})
+
+test('v5.1.1 · 첫 예상, 첫 결정, 비교 후 결정을 구별하고 결정만 본 실습에 잇는다',async()=>{
+ const guesses=['더 남았을 것 같아요','덜 남았을 것 같아요',null]
+ const decisions=['같은 쿠폰을 또 줘요','쿠폰 조건을 바꿔 봐요','판단할 근거가 더 필요해요']
+ for(let g=0;g<3;g++)for(let i=0;i<3;i++)for(let k=0;k<3;k++){
+  const a=await lab([],['home','home/intro','try'][g])
+  const why=a.click(g===2?'quick:read':'quick:guess:'+g)
+  assert.equal(location.hash,'#try/why')
+  if(guesses[g])assert.ok(why.includes('내 예상 · '+guesses[g]))
+  else assert.doesNotMatch(why,/내 예상 ·|undefined/)
+  assert.ok(why.includes(['주문 수만 보면','할인한 만큼','주문 수만으로는'][g]))
+  assert.doesNotMatch(why,/정답|오답|맞혔|틀렸|quick:pick:|quick:after:|quick:continue/)
+  for(const t of ['100건 더 팔았는데','60만 원 덜 남았어요','6,000원','4,000원','600건 모두','300만 원','240만 원','120만 원','직접 연습하기 · 3분'])assert.ok(why.includes(t),t)
+  assert.doesNotMatch(why.split('<section class="d-plans"')[0],/기여이익|300만 원|240만 원/)
+  assert.match(a.follow('try/decide'),/더 많이 남기는 게 목표/)
+  const result=a.click('quick:pick:'+i)
+  assert.equal(location.hash,'#try')
+  assert.ok(result.includes('내 선택 · '+decisions[i]))
+  assert.ok(result.includes(['750건','5,000원','손님 100명'][i]))
+  assert.doesNotMatch(result,/quick:after:|quick:guess:|quick:pick:/)
+  a.follow('try/visitors');a.click('quick:conversion:0')
+  a.follow('try/mix');a.click('quick:mixCheck:0')
+  a.follow('try/summary')
+  const end=a.click('quick:review:'+k)
+  if(guesses[g])assert.ok(end.includes('처음 예상 · '+guesses[g]))
+  else assert.doesNotMatch(end,/처음 예상 ·|undefined/)
+  for(const t of ['처음 내 선택 <strong>'+decisions[i],'다시 고른 답 <strong>'+decisions[k]])assert.ok(end.includes(t))
+  assert.equal(a.store.size,0)
+  a.click('quick:continue');a.save()
+  const {draft}=JSON.parse(a.store.get('working-lab:first-release:1'))
+  assert.equal(draft.first,i)
+  assert.equal(draft.trialReview,k)
+  assert.equal(Object.hasOwn(draft,'guess'),false)
+  assert.equal(Object.hasOwn(draft,'afterCost'),false)
+ }
+})
+test('v5.1.1 · 첫 예상만 한 상태로 돌아오거나 답을 바꿔도 결정을 대신 고르지 않는다',async()=>{
+ const a=await lab([],'home')
+ for(const route of ['try/why','try/decide','try/summary'])assert.match(a.follow(route),/quick:read/)
+ a.click('quick:read')
+ assert.match(a.follow('home'),/쿠폰 풀이 다시 보기/)
+ for(const route of ['try','try/visitors','try/mix','try/summary'])assert.match(a.follow(route),/주문 수만으로는 알기 어려워요/)
+ assert.match(a.click('quick:reguess'),/quick:guess:0/)
+ a.click('quick:guess:1')
+ a.follow('try/decide')
+ assert.match(a.follow('home'),/쿠폰 결정 이어가기/)
+ assert.match(a.follow('try/why'),/내 예상 · 덜 남았을 것 같아요/)
+ a.follow('try/decide');a.click('quick:pick:0')
+ assert.doesNotMatch(a.follow('home'),/quick:repick/)
+ assert.doesNotMatch(a.follow('try/why'),/quick:reguess/)
+ assert.match(a.follow('try/decide'),/quick:pick:0"[^>]*aria-pressed="true"/)
+ assert.match(a.click('quick:pick:1'),/조금 덜 팔아도 더 남을 수 있어요/)
+ a.follow('try/visitors');a.click('quick:conversion:0')
+ assert.doesNotMatch(a.follow('try/decide'),/quick:pick:|결정 바꾸기/)
+ assert.match(a.follow('try/visitors'),/quick:conversion:0"[^>]*aria-pressed="true"/)
+ a.follow('try')
+ assert.match(a.click('quick:reset'),/quick:read/)
+ assert.doesNotMatch(a.follow('try/why'),/내 예상 ·/)
+ assert.equal(a.store.size,0)
+})
+test('v5.1.1 · 소개로 돌아와 예상과 결정을 체험해도 작업 중인 프로젝트의 초안을 건드리지 않는다',async()=>{
+ const a=await lab()
+ a.follow('goals/review');a.write('goal','objective','가상 배송 점검')
+ a.click('goal:next');a.click('goal:save')
+ const before=[...a.store]
+ a.follow('home/intro');a.click('quick:read')
+ a.follow('try/decide');a.click('quick:pick:2')
+ assert.match(a.follow('home'),/측정 지표 이어서 하기/)
+ assert.deepEqual([...a.store],before)
+})
+
+test('v5.1.2 · 두 예상과 바로 읽기에서 세 정책의 결과와 추천을 모두 읽을 수 있다',async()=>{
+ for(let n=0;n<3;n++){
+  const a=await lab([],['home','home/intro','try'][n])
+  const why=a.click(n===2?'quick:read':'quick:guess:'+n)
+  const body=why.split('<details')[0]
+  assert.match(body,/600건<\/b>을 판다고 가정/)
+  assert.match(body,/2,000원 쿠폰을 유지하면<\/dt><dd>240만 원/)
+  assert.match(body,/1,000원으로 줄이면<\/dt><dd>300만 원/)
+  assert.match(body,/쿠폰을 없애면<\/dt><dd>360만 원/)
+  assert.match(body,/450건만 팔린다면 270만 원.*30만 원 적죠/)
+  assert.match(body,/먼저 1,000원 쿠폰을 시험해 보세요/)
+  assert.match(body,/href="#try\/learn".*href="#try\/decide"/s)
+  assert.doesNotMatch(body,/quick:(pick|review|conversion|mixCheck|after|continue):?|정답|오답/)
+  const learned=a.follow('try/learn')
+  assert.match(learned,/5명에서 4명으로/)
+  assert.match(learned,/2명, 다시 온 손님은 100명 중 8명/)
+  assert.match(learned,/처음 온 손님만 5,000명에서 10,000명/)
+  assert.match(learned,/무작위로.*한쪽에만 1,000원 쿠폰.*구매하지 않은 손님까지/s)
+  assert.match(learned,/더 남으면.*늘려.*덜 남으면 확대를 보류/s)
+  assert.match(learned,/<blockquote>.*효과는 아직 확실하지 않습니다.*<\/blockquote>/)
+  assert.doesNotMatch(learned,/data-do="quick:|정답|오답|처음 내 선택|첫 답/)
+  assert.equal((learned.match(/<i class="bought">/g)||[]).length,9)
+  assert.match(a.follow('home'),/풀이 이어 읽기/)
+  assert.equal(a.follow('try/learn'),learned)
+  assert.equal(a.follow('try/why'),why)
+  assert.equal(a.follow('try/summary'),why)
+  assert.equal(a.store.size,0)
+ }
+})
+
+test('v5.1.2 · 풀이를 읽은 상태는 연습 답이나 기존 진도에 포함되지 않는다',async()=>{
+ const a=await lab([],'home')
+ assert.match(a.follow('try/learn'),/quick:read/)
+ a.click('quick:read');a.follow('try/learn')
+ assert.doesNotMatch(a.follow('try/decide'),/aria-pressed="true"/)
+ const reply=a.click('quick:pick:1')
+ assert.match(reply,/500건만 팔아도 250만 원.*10만 원 더 남아요/)
+ assert.match(reply,/480건 아래로 떨어지면/)
+ assert.match(a.follow('try/learn'),/href="#try\/visitors"/)
+ assert.doesNotMatch(a.follow('try/visitors'),/aria-pressed="true"|선택한 답의 해설/)
+ a.click('quick:conversion:2')
+ a.follow('try/learn')
+ assert.match(a.follow('try/visitors'),/quick:conversion:2"[^>]*aria-pressed="true"/)
+ assert.doesNotMatch(a.follow('try/mix'),/aria-pressed="true"|선택한 답의 해설/)
+ a.click('quick:mixCheck:1')
+ a.follow('try/summary');a.click('quick:review:0')
+ assert.equal(a.store.size,0)
+ a.click('quick:continue');a.save()
+ const {draft}=JSON.parse(a.store.get('working-lab:first-release:1'))
+ assert.equal(draft.first,1)
+ assert.equal(draft.trialReview,0)
+ assert.deepEqual(draft.tried.conversion,[2])
+ assert.deepEqual(draft.tried.mixCheck,[1])
+ assert.equal(Object.hasOwn(draft,'guess'),false)
+ const prior=[...a.store]
+ const b=await lab(prior,'home/intro')
+ b.click('quick:guess:0');b.follow('try/learn');b.follow('home')
+ assert.deepEqual([...b.store],prior)
+})
+test('v5.1.2 · 먼저 결정해도 세 방향을 설명하고 재선택은 요청할 때만 연다',async()=>{
+ for(const n of [0,1,2]){
+  const a=await lab([],'home')
+  const body=a.click('quick:pick:'+n)
+  assert.match(body,/d-plans.*240만 원.*300만 원.*360만 원.*d-advice/s)
+  assert.match(body,/<details class="q-expand d-recheck"\s*>/)
+  assert.match(a.follow('try/learn'),/href="#try"/)
+  assert.equal(a.follow('try'),body)
+  assert.match(a.click('quick:after:2'),/class="q-expand d-recheck" open/)
+  assert.match(a.follow('try/visitors'),/quick:conversion:0/)
+  assert.equal(a.store.size,0)
+ }
+})
+
+test('실무 기초 7강은 각 3단계와 대안 두 개, 다른 상황의 풀이, 독립 실습을 제공한다', async()=>{
+ const a=await lab([],'study')
+ const targets=['learn/lesson','learn/review','learn/startup','inspection','reports','experiment','meeting']
+ assert.deepEqual(chapters.map(c=>c.id),['lesson','review','startup','inspection','reports','experiment','meeting'])
+ const directory=a.view()
+ assert.equal((directory.match(/class="cl-row"/g)||[]).length,7)
+ for(const [i,c] of chapters.entries()){
+  const path='study/'+c.id
+  assert.ok(directory.includes('href="#'+path+'"'))
+  const first=a.follow(path),example=a.follow(path+'/example'),summary=a.follow(path+'/recap')
+  for(const html of [first,example,summary]){
+   assert.equal((html.match(/<h1>/g)||[]).length,1)
+   assert.equal((html.match(/aria-current="step"/g)||[]).length,1)
+   assert.doesNotMatch(html,/undefined|NaN|<input|<textarea|data-do="(quick|answer|pick):/)
+  }
+  assert.ok(first.includes(c.term)&&first.includes(c.start.more[1])&&first.includes(path+'/example'))
+  assert.equal(c.example.options.length,2)
+  for(const [name,result] of c.example.options)assert.ok(example.includes(name)&&example.includes(result))
+  assert.ok(example.includes(c.example.key)&&example.includes(path+'/recap'))
+  assert.ok(summary.includes(c.prompt)&&summary.includes(c.solution)&&summary.includes(c.say))
+  assert.ok(summary.includes('class="plain cl-practice" href="#'+targets[i]+'"'),c.id)
+  assert.ok(summary.includes('class="btn cl-forward" href="#'+(i===6?'study':'study/'+chapters[i+1].id)+'"'))
+ }
+ assert.equal(a.store.size,0)
+})
+test('이어 읽기는 열려 있는 탭에서 마지막 단계로 돌아가며 읽음 표시를 자동으로 남기지 않는다',async()=>{
+ const a=await lab([],'study/inspection/example')
+ assert.match(a.follow('home'),/href="#study\/inspection\/example">이어서 공부하기/)
+ assert.match(a.follow('study'),/4강 · 상품 검수 이어 읽기/)
+ assert.equal(a.store.size,0)
+ for(const path of ['study/toString','study/meeting/wrong','study/startup/example/extra']){
+  assert.match(a.follow(path),/class="cl-index"/)
+ }
+ assert.equal(a.store.size,0)
+})
+test('읽음 표시만 개별 저장하고 재방문 때 다음 수업으로 안내하며 한 강씩 해제할 수 있다',async()=>{
+ const a=await lab([],'study/lesson/recap')
+ assert.match(a.click('reading:lesson:on'),/읽음 표시 해제/)
+ assert.deepEqual([...a.store],[['working-lab:reading:1:lesson','1']])
+ const b=await lab([...a.store],'home')
+ assert.match(b.view(),/href="#study\/review">2강 시작하기/)
+ for(const path of ['study','roadmap','records','cases'])assert.match(b.follow(path),/1 \/ 7강 읽음/,path)
+ assert.match(b.follow('records'),/수업의 읽음 표시는 위에 있어요/)
+ for(const c of chapters.slice(1)){
+  b.follow('study/'+c.id+'/recap')
+  b.click('reading:'+c.id+':on')
+ }
+ assert.equal(b.store.size,7)
+ assert.match(b.follow('home'),/일곱 수업을 다 읽었어요.*href="#cases">연습할 사례 고르기/s)
+ assert.match(b.follow('study'),/7 \/ 7강 읽음/)
+ b.follow('study/review/recap')
+ b.click('reading:review:off')
+ assert.equal(b.store.size,6)
+ assert.equal(b.store.has('working-lab:reading:1:review'),false)
+ assert.match(b.follow('records'),/6 \/ 7강 읽음/)
+})
+test('문제가 있는 읽음 값은 덮어쓰지 않으며 학습 자료는 그대로 볼 수 있다',async()=>{
+ const bad=[['working-lab:reading:1:lesson','future-value']]
+ const a=await lab(bad,'study/lesson/recap')
+ assert.match(a.click('reading:lesson:on'),/이 수업을 다 읽었어요/)
+ assert.deepEqual([...a.store],bad)
+ assert.match(a.follow('study'),/0 \/ 7강 읽음/)
+})
+test('쿠키 계산부터 쇼핑몰까지 한 개당 남는 금액으로 계산한다',()=>{
+ const c=chapters[0]
+ const won=n=>n.toLocaleString('ko-KR')+'원'
+ const regular=1000-600,discount=regular-200
+ assert.equal(c.start.rows[2][1],won(regular))
+ assert.ok(lessonView(c.id).html.includes(won(regular*2)))
+ assert.ok(lessonView(c.id).html.includes(won(discount*3)))
+ for(const qty of [4,5])assert.ok(c.example.options[0][1].includes(won(discount*qty)))
+ for(const qty of [2,3])assert.ok(c.example.options[1][1].includes(won((regular-100)*qty)))
+ const before=500*6000,after=600*4000
+ for(const n of [before,after,before-after])assert.ok(c.solution.includes((n/10000)+'만 원'))
+})
+
+test('개념에서 다음 이야기로 이어지는 수업은 추가 동작 없이 답과 판단 순서를 알려 준다',async()=>{
+ const a=await lab([],'study')
+ for(const c of chapters){
+  const start=a.follow('study/'+c.id)
+  assert.ok(start.includes('cf-starter')&&start.includes(c.forward)&&start.includes(c.start.reason))
+  const example=a.follow('study/'+c.id+'/example')
+  assert.match(example,/id="cf-observation" aria-live="polite" aria-atomic="true"/)
+  assert.equal((example.match(/<button /g)||[]).length,1)
+  const recap=a.follow('study/'+c.id+'/recap')
+  let index=-1
+  for(const text of [c.prompt,c.cue,c.solution,c.where,c.say,c.bridge]){
+   const next=recap.indexOf(text)
+   assert.ok(next>index,c.id+' '+text)
+   index=next
+  }
+  assert.doesNotMatch(recap,/<details|<input|<textarea|demonstrate:/)
+ }
+ assert.equal(a.store.size,0)
+})
+
+test('일곱 수업에서 조건을 바꾸고 원래의 예시로 돌아갈 수 있으며 읽음이나 답을 만들지 않는다',async()=>{
+ const a=await lab([],'study')
+ const cases={
+  lesson:[['3개','600원','200원 덜'],['4개','똑같이 800원'],['5개','1,000원','200원 더']],
+  review:[['70건 × 8분','560분','60분 더'],['70건 × 7분','490분','10분 줄어요']],
+  startup:[['오전 7시','6명 중 2명','오전 10시','6명 중 5명'],['이번 주 오전 10시','6명 중 5명','다음 주 오전 10시','6명 중 2명']],
+  inspection:[['B · 5건','잘못 막은 상품 4건'],['B 재확인 · 2건','놓친 오류 1건 · 잘못 막은 상품 1건']],
+  reports:[['1,000건 중 30건','100건당 3건'],['600건 중 30건','100건당 5건','비율은 같아요']],
+  experiment:[['40명','36명','4명 적어요'],['100명','120명','20명 앞서요']],
+  meeting:[['20건 예상','5건의 여유'],['75%','30건 예상','5건 많아요'],['100%','40건 예상','15건 많아요']]
+ }
+ for(const [key,probes] of Object.entries(cases)){
+  const path='study/'+key+'/example'
+  const initial=a.follow(path)
+  for(const probe of probes){
+   const panel=a.view().split('id="cf-observation"')[1].split('</figure>')[0]
+   let pos=0
+   for(const piece of probe){
+    const at=panel.indexOf(piece,pos)
+    assert.ok(at>=pos,key+': '+piece)
+    pos=at+piece.length
+   }
+   assert.ok(panel.includes('aria-controls="cf-observation"'))
+   const seen=a.view()
+   a.follow('study')
+   assert.equal(a.follow(path),seen)
+   a.click('demonstrate:'+key)
+  }
+  assert.equal(a.view(),initial)
+ }
+ assert.deepEqual([...a.store],[])
+})
+
+test('다른 수업과 실습, 새로고침 사이에서 가정값과 실제 읽음 기록이 섞이지 않는다',async()=>{
+ const a=await lab([],'study/lesson/recap')
+ a.click('reading:lesson:on')
+ const keep=[...a.store]
+ a.follow('study/lesson/example')
+ a.click('demonstrate:lesson')
+ a.follow('study/review/example')
+ a.click('demonstrate:review')
+ assert.match(a.follow('study/lesson/example'),/어제와 똑같이 800원/)
+ assert.match(a.follow('study/lesson/recap'),/주문은 늘었지만 60만 원 덜/)
+ assert.match(a.follow('try'),/500건/)
+ assert.deepEqual([...a.store],keep)
+ const b=await lab(keep,'study/lesson/example')
+ assert.match(b.view(),/한 개 더 팔았는데 200원 덜/)
+ assert.match(b.follow('study'),/1 \/ 7강 읽음/)
+ assert.deepEqual([...b.store],keep)
 })

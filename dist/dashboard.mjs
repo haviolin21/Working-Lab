@@ -1,3 +1,5 @@
+import {studyHero,syllabus,studyLink} from './course.mjs'
+import {decision} from './first-decision.mjs'
 import {privateEntry} from './safety.mjs'
 import {resumeTrial} from './first-steps.mjs'
 import {meetingTile} from './meeting-view.mjs'
@@ -78,23 +80,18 @@ export function trialHandoff(it,{link,act},lead=false){
  ${separate?'':act('start:lesson:guided','기초부터 다시 하기','btn white')}
  ${link('try/summary','내 판단 다시 보기','plain')}</div></section>`
 }
-function firstVisit({link,icon,trialScreen,trialReviewed}){
- const sample=cards.lesson,stage=resumeTrial(trialScreen,trialReviewed)
- return `<section class="lab-start" aria-label="Working Lab 소개와 1분 체험">
- <div class="lab-intro">
- <h1>사례로 배우는 <em>실무 의사결정</em></h1>
- <p>가상 회사에서 직접 결정을 내려 보세요.<br>고객의 말과 숫자를 읽고, 내 선택을 동료에게 설명하는 연습을 해요.</p>
- <ol class="lab-method" aria-label="연습 순서">
- <li>${icon('book',18)}상황 읽기</li><li>${icon('pen',18)}직접 선택</li><li>${icon('search',18)}해설 확인</li>
- </ol></div>
- <div class="lab-sample">
- <div class="sample-question">
- <span>${stage?stage.label:'체험 문제 · '+sample.domain}</span>
- <h2>${stage?stage.lines.join('<br>'):sample.line1+'<br>'+sample.line2}</h2>
- </div>
- ${illustration('lesson')}
- ${link(stage?.url||'try',icon('play',18)+(stage?.cta||'1분 체험 시작하기'))}
- </div></section>`
+export function introHome(model,ui){
+ const project=ui.resumeProject||ui.project?.()
+ return ui.intro||model.first&&!(project?.last>=0)&&!ui.advanced
+}
+function resumeVisit(stage,{link,act,trialAnswer,canRepick}){
+ return `<section class="d-resume">
+ <div><div class="eyebrow">${stage.label}</div>
+ <h1>${stage.lines.join('<br>')}</h1>
+ ${trialAnswer?`<p>처음 내 선택 · <b>${trialAnswer}</b></p>`:''}
+ <div class="actions">${link(stage.url,stage.cta)}${canRepick?act('quick:repick','다시 선택','plain'):''}</div>
+ <p class="d-tip">체험은 이 탭에서만 이어져요. 새로고침하면 초기화돼요.</p>
+ </div>${illustration('lesson')}</section>`
 }
 function cover(model,ui,project){
  const {current,due,done,next,prompt}=model
@@ -213,19 +210,24 @@ export function dashboard(model,records,ui){
  const {link,icon,act,orientation}=ui
  const project=ui.resumeProject||ui.project?.()
  const showProject=project?.last>=0?project:null
- const intro=ui.intro||(model.first&&!showProject&&!ui.advanced)
+ const intro=introHome(model,ui)
  const trial=resumeTrial(ui.trialScreen,ui.trialReviewed)
  const coupon=model.items.find(it=>it.key==='lesson')
  const handoff=ui.trialReady&&coupon&&!coupon.current?.fromTrial
  const lead=handoff&&!coupon.active&&!coupon.done&&!model.due.length&&!model.current&&!ui.advanced&&!showProject
  const inProgress=!intro&&model.items.some(it=>ui.project?.(it.key).last>=0)
+ const compact=intro&&!lead
  const basics=`<section class="study-section home-study"><div class="section-heading home-courses"><h2>사례로 배우기</h2>
  ${inProgress?`<span class="basic-count">기본 사례 · ${model.done.length}/3 완료</span>`:link('roadmap','전체 로드맵','section-link')}</div>
  <div class="subjects">${model.items.map(it=>tile(it,ui)).join('')}</div></section>`
  const start=`<div class="return-grid">${workshop(ui,true)}${basics}</div>`
- return `<div class="shell dashboard">
- ${lead?trialHandoff(coupon,ui,true):intro?firstVisit(ui):cover(model,ui,showProject)}
+ return `<div class="shell dashboard${compact?' d-first':''}">
+ ${lead?trialHandoff(coupon,ui,true):intro?(trial?resumeVisit(trial,ui):studyHero(ui)):cover(model,ui,showProject)}
  ${handoff&&!lead?trialHandoff(coupon,ui):''}
+ ${compact?`${!trial?`<details class="cl-try"><summary>쇼핑몰 쿠폰으로 1분 실무 체험</summary>${decision(ui)}</details>`:''}
+ ${syllabus(ui)}
+ <div class="d-alt">${link('cases',icon('book',18)+'다른 사례 보기','d-link')}${link('check',icon('pen',18)+'내 업무 점검','d-link')}</div>
+ <details class="d-more"><summary>전체 실습과 개념 둘러보기 ${icon('plus',18)}</summary><div class="d-library">` : studyLink(ui)}
  ${inProgress?start:basics}
  <section class="study-section"><div class="section-heading"><h2>실무 판단 연습</h2>${link('cases','모든 사례 보기','section-link')}</div>
  <div class="mt-pair">${experimentTile(ui)}${meetingTile(ui)}</div>
@@ -239,7 +241,7 @@ export function dashboard(model,records,ui){
  <div class="quicklook">${['hypothesis','margin','load'].map(id=>act('concept:'+id,`<span>${lessons[id].name}</span><b>${lessons[id].ask}</b>${icon('plus',18)}`,'quick-topic')).join('')}</div></section>
  <section class="write-now">${icon('pen',23)}<div><h2>지금 고민하는 일이 있나요?</h2><p>결정할 일과 이유를 한 줄씩 적고 빠뜨린 근거가 있는지 확인해 보세요.</p></div>
  ${link('check','내 업무 점검하기','btn white')}</section>
- ${!intro&&!handoff?link(trial?.url||'try',icon('play',17)+(trial?.cta||'쇼핑몰 쿠폰으로 1분 체험하기'),'plain again-quick'):''}${orientation(!intro)}</div>`
+ ${!intro&&!handoff?link(trial?.url||'try',icon('play',17)+(trial?.cta||'쇼핑몰 쿠폰으로 1분 체험하기'),'plain again-quick'):''}${orientation(!intro)}${compact?'</div></details>':''}</div>`
 }
 
 function options(it,{link,act,icon,esc}){
@@ -264,7 +266,8 @@ export function catalogue(model,ui,filters={}){
  const {link,icon}=ui,items=catalogueItems(model.items)
  return `<div class="shell catalogue">
  <div class="path-header"><h1>사례 탐색</h1>${link('roadmap',icon('route',18)+'학습 로드맵','section-link map-shortcut')}</div>
- <p class="lead">처음이라면 계산 없이 시작하는 러닝 모임을 추천해요. 익숙한 주제는 ‘다른 방식으로 시작’에서 실전만 골라 풀 수 있어요.</p>
+ <p class="lead">궁금한 사례를 골라 연습해 보세요. 개념이 낯설다면 먼저 기초 수업에서 예시와 풀이를 읽을 수 있어요.</p>
+ ${studyLink(ui)}
  ${filterTools(items,filters,ui)}
  <div id="caseResults">${caseResults(findCases(items,filters),ui,filters.text,filters.need)}</div></div>`
 }

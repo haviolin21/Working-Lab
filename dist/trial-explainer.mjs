@@ -2,6 +2,7 @@ import {data,fmt,rate,calc} from './case.mjs'
 import {flat} from './study.mjs'
 
 const {baseline:a,event:b}=data
+export const predictions=['더 남았을 것 같아요','덜 남았을 것 같아요']
 export const choices=['같은 쿠폰을 또 줘요','쿠폰 조건을 바꿔 봐요','판단할 근거가 더 필요해요']
 const countPer100=row=>100*row.orders/row.visits
 const amount=calc(b.coupon,b.orders)
@@ -18,11 +19,11 @@ export function cohorts(row){
 }
 export function insight(pick){
  const text=[
-  '주문이 늘었으니 다시 주고 싶을 수 있어요. 그런데 할인을 받은 건 늘어난 '+diff+'건뿐이었을까요?',
-  '할인 조건을 바꾸기 전에, 어디서 돈이 덜 남았는지 짚어 볼게요.',
-  '판단을 미루셨군요. 먼저 주문 한 건당 가게에 얼마가 남는지 확인해 볼게요.'
+  `늘어난 ${diff}건에만 할인해 준 게 아니에요. 이번 주 <strong>${b.orders}건 모두</strong>에 쿠폰 비용이 들었어요.`,
+  `한 건에 남는 돈이 ${fmt(data.unit)}원에서 ${fmt(amount.unit)}원으로 줄었어요. ${b.orders}건 모두 할인했거든요.`,
+  `추가 주문으로 생긴 돈은 ${won(data.unit*diff)}, 전체 쿠폰 비용은 ${won(b.orders*b.coupon)}이에요.`
  ]
- return `<p class="q-why">${text[pick]} 이번 주 <strong>${b.orders}건 모두</strong>에 쿠폰을 써서 한 건에 남는 돈이 ${fmt(data.unit)}원에서 ${fmt(amount.unit)}원으로 줄었어요.</p>
+ return `<p class="q-why">${text[pick]}</p>
  <details class="q-expand q-where"><summary>왜 ${won(-amount.diff)}이 줄었나요?</summary>
  <div class="wl-receipt">
  <div><span>${diff}건을 더 팔아 생긴 금액<small>쿠폰값을 빼기 전 · ${diff}건 × ${fmt(data.unit)}원</small></span><b>+${won(data.unit*diff)}</b></div>
@@ -37,7 +38,7 @@ export function support(field){
  return `<details class="wl-clue"><summary>두 그룹을 왜 나눠 보나요?</summary>
  <p>처음 온 손님 100명과 다시 온 손님 100명 중 구매한 사람은 각각 2명과 8명이에요. 두 그룹의 구매 비율은 달라요. 표에서 어느 쪽의 인원이 늘었는지 찾아보세요.</p></details>`
 }
-function crowds(){
+export function crowds(){
  const chart=(row,label)=>`<div><span>${label}</span><strong>${countPer100(row)}명</strong>
  <div class="wl-hundred" aria-hidden="true">${Array.from({length:100},(_,i)=>i<countPer100(row)?'<i class="bought"></i>':'<i></i>').join('')}</div></div>`
  return `<figure class="wl-crowds"><div>${chart(a,'지난주')}${chart(b,'이번 주')}</div><figcaption>방문자 100명 중 진한 점이 구매자예요.</figcaption></figure>`
@@ -107,7 +108,8 @@ export function recap(s,{act,link,esc},it){
  <div class="wl-recap"><div><span>주문</span><b>+100건</b></div><div><span>기여이익</span><b>−60만 원</b></div><div><span>구매전환율</span><b>5% → 4%</b></div></div>
  <p>주문은 늘고 가게에 남는 돈은 줄었어요. 처음 온 손님도 늘어서 주문 증가가 쿠폰 덕분인지는 아직 몰라요.</p>
  ${path?link('try/'+path,path==='visitors'?'헷갈렸던 구매전환율 다시 보기':'헷갈렸던 고객 구성 다시 보기','plain wl-inline'):''}
- <div class="wl-picks"><div class="wl-first">처음 내 선택 <strong>${choices[s.pick]}</strong></div>${revisited?'<div class="wl-first wl-now">다시 고른 답 <strong>'+choices[s.review]+'</strong></div>':''}</div>
+ ${s.guess>=0?`<p class="q-note">처음 예상 · ${predictions[s.guess]}</p>`:""}
+ <div class="wl-picks"><div class="wl-first">처음 내 선택 <strong>${choices[s.pick]}</strong></div>${s.afterCost>=0?`<div class="wl-first">금액을 확인한 뒤 <strong>${choices[s.afterCost]}</strong></div>`:''}${revisited?'<div class="wl-first wl-now">다시 고른 답 <strong>'+choices[s.review]+'</strong></div>':''}</div>
  <h2 id="review-ask">다음 주 2,000원 쿠폰은 어떻게 할까요?</h2>
  <div class="q-choices" role="group" aria-labelledby="review-ask">${choices.map((t,i)=>act('quick:review:'+i,`<span>${'ABC'[i]}</span>${t}`,'q-choice',pressed(s.review===i))).join('')}</div>
  ${revisited?`<aside class="q-meaning wl-decision" role="status"><b>${keep?'처음 판단을 유지했어요.':'처음과 다른 선택을 했어요.'}</b><p>${guidance[s.review]}</p></aside>`:'<p class="q-note">첫 판단과 같아도 괜찮아요. 다시 고르면 그 결정에 필요한 근거를 확인할 수 있어요.</p>'}

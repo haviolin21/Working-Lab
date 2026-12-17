@@ -1,4 +1,5 @@
 import {test} from 'node:test'
+import {readingKeys,markChapter} from '../dist/reading.mjs'
 import {start} from '../dist/meeting.mjs'
 import {emptyReport} from '../dist/reports.mjs'
 import {freshIdea} from '../dist/discovery.mjs'
@@ -22,7 +23,7 @@ test('자료 종류별 개수와 선택 삭제 범위가 일치하고 모르는 
  const store=setup(sampleData)
  const view=inventory(store)
  assert.equal(new Set(managed).size,managed.length)
- assert.deepEqual(view.counts,{mine:1,observations:1,basic:2,projects:1,applied:3})
+ assert.deepEqual(view.counts,{mine:1,observations:1,reading:0,basic:2,projects:1,applied:3})
  erase(store,view,'mine')
  assert.deepEqual(JSON.parse(store.getItem(KEY)),{records:[sample],draft:{version:1,step:1},extra:true})
  erase(store,view,'observation')
@@ -144,4 +145,17 @@ for(const days of [30,90,180])test('Q05 · '+days+'일 보관 직전과 당일, 
   assert.deepEqual(JSON.parse(s.getItem(KEY)).records,[sample])
   assert.equal(s.getItem('other'),'{"preserve":true}')
  }
+})
+test('읽음 표시도 자료 관리에 포함하며 다른 탭에서 바꾸면 전체 삭제를 중단한다',()=>{
+ const store=setup(sampleData),before=inventory(store)
+ assert.equal(readingKeys.length,7)
+ assert.equal(markChapter(store,'other',true).failed,true)
+ assert.equal(markChapter(store,'inspection',true).success,true)
+ assert.equal(erase(store,before,'all').conflict,true)
+ assert.equal(inventory(store).counts.reading,1)
+ assert.equal(inventory(store).total,before.total+1)
+ erase(store,inventory(store),'mine')
+ assert.equal(inventory(store).counts.reading,1)
+ erase(store,inventory(store),'all')
+ assert.deepEqual([...store.items.keys()],['unrelated','working-lab:future'])
 })

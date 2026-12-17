@@ -1,3 +1,4 @@
+import {readingKeys} from './reading.mjs'
 import {reports,storageKey as reportKey,restore as restoreReport,finished} from './reports.mjs'
 import {inspectionKey,restoreInspection} from './inspection.mjs'
 import {meetingKey,restore as restoreMeeting} from './meeting.mjs'
@@ -17,7 +18,7 @@ export const OBS='working-lab:my-observation:1'
 export const POLICY='working-lab:retention:1'
 const applied=[inspectionKey,experimentKey,meetingKey,...reports.map(r=>reportKey+':'+r.id)]
 const projects=storyKeys.flatMap(k=>[...methodKeys.map(m=>ideaKey(k,m)),goalKey(k),strategyKey(k),growthKey(k),priorityKey(k),retroKey(k)])
-export const managed=[KEY,OBS,POLICY,...applied,...projects]
+export const managed=[KEY,OBS,POLICY,...applied,...projects,...readingKeys]
 export const periods=[0,30,90,180]
 const isMap=v=>!!v&&typeof v==='object'&&!Array.isArray(v)
 const validDay=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v
@@ -74,13 +75,18 @@ function hasProject(key,v){
 }
 export function inventory(store){
  const state=new Map(),bad=[],broken=[]
- const counts={mine:0,observations:0,basic:0,applied:0,projects:0}
+ const counts={mine:0,observations:0,reading:0,basic:0,applied:0,projects:0}
  let policy={days:0},base,visible
  for(const key of managed){
   const raw=store.getItem(key)
   if(raw==null)continue
   state.set(key,raw)
   try{
+   if(readingKeys.includes(key)){
+    if(raw==='1')counts.reading++
+    else{bad.push(key);broken.push(key)}
+    continue
+   }
    const bundle=key===KEY?splitBundle(raw):null
    const v=bundle?.data||JSON.parse(raw)
    if(!isMap(v))throw Error()
