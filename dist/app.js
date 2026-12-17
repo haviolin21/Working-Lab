@@ -1,7 +1,8 @@
 import {KEY,OBS,POLICY,inventory,retention,expire,erase,withLock,periods} from './data-store.mjs?v=6.1'
 import {readChapters,readingKeys,markChapter} from './reading.mjs?v=6.1'
 import {comparison as studyComparison} from './course-figures.mjs?v=6.1'
-import {studyPage,studyLink,locationInCourse,guideChoice} from './course.mjs?v=6.1'
+import * as course from './course.mjs?v=6.1'
+import {couponAction} from './coupon-class.mjs?v=6.1'
 import {dataView,actions as deleteActions,periodLabel} from './data-view.mjs?v=6.1'
 import {esc,localRoute,reviewText,privateEntry} from './safety.mjs'
 import {recordStore,sameValue} from './record-store.mjs'
@@ -37,6 +38,12 @@ import {missions,hints,stage,labFields,validated,select,submit,decisionFor,summa
 import {labPage,decisionReport} from './decision.js'
 import {lessons,groups,purpose,conceptAt,lessonCard,mini} from './understand.mjs'
 import {labels,coach} from './coach.mjs'
+// A cached v6.0 course can still serve coupon exercises until rollout finishes.
+// Its lack of the new validator must not prevent the whole app from loading.
+const {studyPage,studyLink,locationInCourse}=course
+const guideChoice=course.guideChoice??((at,action,part,choice)=>
+ at?.chapter.id==='lesson'&&at.part===part&&action==='coupon'&&couponAction(part,choice))
+
 const $=q=>document.querySelector(q)
 const main=$('main'),modal=$('dialog')
 const paths={

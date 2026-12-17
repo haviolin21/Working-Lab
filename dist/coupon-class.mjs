@@ -1,4 +1,4 @@
-import {extra,note,question,pair,ledger,guideAction} from './lesson-reader.mjs?v=6.1'
+import {extra,note,question,pair,ledger,guideAction,guidedLesson} from './lesson-reader.mjs?v=6.1'
 // All examples use the same unit economics as the practice. The two rehearsal
 // choices live in ui.views for this tab only and never enter an exercise record.
 import {calc,data,fmt} from './case.mjs'
@@ -98,3 +98,8 @@ export const couponGuide={
  scenes:{'':dayOne,example:dayTwo,orders,balance,compare,recap}
 }
 export const couponAction=(part,choice)=>guideAction(couponGuide,part,choice)
+
+// Retain the v6.0 entry point for a client still loading the earlier course.
+export function couponClass(at,ui,model){
+ return guidedLesson(at,ui,model,couponGuide,1,{id:'review'})
+}

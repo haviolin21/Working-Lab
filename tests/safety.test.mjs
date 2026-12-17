@@ -69,3 +69,17 @@ test('첫 화면부터 수업 풀이까지 바뀐 파일과 이를 부르는 모
  for(const style of ['review-class','coupon-class','worked-example','course','course-figures','first-decision','experience','privacy'])assert.ok(html.includes('href="'+style+'.css'+suffix+'"'),style)
  assert.match(html,/<main[^>]*>[^]*새로고침해 주세요[^]*<\/main>/)
 })
+
+test('v6.1 · 이전 수업 모듈과 새 화면이 함께 들어와도 첫 화면이 열리는 연결 규약을 유지한다',async()=>{
+ const legacy=await import('../dist/course.mjs?v=6.0')
+ const current=await import('../dist/course.mjs?v=6.1')
+ const coupon=await import('../dist/coupon-class.mjs?v=6.1')
+ for(const api of ['couponClass','couponAction'])assert.equal(typeof coupon[api],'function')
+ assert.equal(coupon.couponPages.length,8)
+ assert.equal(legacy.locationInCourse('study/review/practice'),null)
+ assert.equal(legacy.locationInCourse('study/review/recap').step,2)
+ assert.equal(current.locationInCourse('study/review/recap').step,7)
+ assert.equal(current.locationInCourse('study/lesson/recap').step,7)
+ assert.doesNotMatch(get('app.js'),/import\s*\{[^}]*\bguideChoice\b[^}]*\}\s*from\s*['"]\.\/course\.mjs/)
+ assert.doesNotMatch(get('course.mjs'),/import\s*\{[^}]*\bcouponGuide\b[^}]*\}\s*from\s*['"]\.\/coupon-class\.mjs/)
+})

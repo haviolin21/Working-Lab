@@ -1,14 +1,18 @@
 import {guidedLesson,guideAction} from './lesson-reader.mjs?v=6.1'
 import {reviewGuide} from './review-class.mjs?v=6.1'
-import {couponGuide} from './coupon-class.mjs?v=6.1'
+import * as coupon from './coupon-class.mjs?v=6.1'
 import {exampleFigure,conceptFigure} from './course-figures.mjs?v=6.1'
 import {chapters} from './course-content.mjs?v=6.1'
 
 const steps=['개념 익히기','같이 풀기','정리하기']
 const pages=['','example','recap']
-const guides=new Map([['lesson',couponGuide],['review',reviewGuide]])
+// v6.0 exported a coupon renderer but no guide object. Keep its original
+// three-part review when a v6.0 app requests this file during deployment.
+const guides=new Map([['lesson',coupon.couponGuide??{pages:coupon.couponPages}]])
+if(!import.meta.url?.endsWith('?v=6.0'))guides.set('review',reviewGuide)
 const partsFor=c=>guides.get(c?.id)?.pages.map(p=>p[0])||pages
 export function guideChoice(at,action,part,choice){
+ if(at?.chapter.id==='lesson')return action==='coupon'&&at.part===part&&coupon.couponAction(part,choice)
  const guide=guides.get(at?.chapter.id)
  return !!guide&&guide.action===action&&at.part===part&&guideAction(guide,part,choice)
 }
@@ -95,6 +99,7 @@ export function studyPage(route,ui,model){
  const at=locationInCourse(route)
  if(!at)return `<div class="shell cl-library">${syllabus(ui,true)}
  <div class="cl-other">${link('try','쇼핑몰 쿠폰 1분 체험','plain')}${link('roadmap','학습 로드맵','plain')}</div></div>`
+ if(at.chapter.id==='lesson'&&!coupon.couponGuide)return coupon.couponClass(at,ui,model)
  const guide=guides.get(at.chapter.id)
  if(guide)return guidedLesson(at,ui,model,guide,number(at.chapter),chapters[number(at.chapter)])
  const {chapter:c,step}=at,end=step===2
