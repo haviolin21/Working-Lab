@@ -1,5 +1,5 @@
 import {reviewPanel,transferSaveLabel} from './decision-review.mjs'
-import {firstSteps} from './first-steps.mjs'
+import {firstSteps} from './first-steps.mjs?v=5.3.1'
 import {experimentCase,stepNames,options,targets,detectable,limits,pp,percent,fmt,ready,schedule,outcome,pText,explanation,experimentReview} from './experiment.mjs'
 
 function diagram(){

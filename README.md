@@ -4,7 +4,11 @@
 
 [Working Lab](https://working-lab.yuntaek-ha.workers.dev/) · [실무 기초 수업 7강](https://working-lab.yuntaek-ha.workers.dev/#study) · [쿠폰 1분 체험](https://working-lab.yuntaek-ha.workers.dev/#try) · [학습 로드맵](https://working-lab.yuntaek-ha.workers.dev/#roadmap)
 
-현재 공개 버전은 **v5.3**입니다.
+현재 공개 버전은 **v5.3.1**입니다.
+
+## v5.3.1 · 수업과 실습 연결
+
+수업 정리에서 실습을 열면 상단에서 해당 수업 정리로 돌아갈 수 있습니다. 일곱 수업을 모두 읽음으로 표시하면 목차에서 연습할 사례를 고를 수 있습니다. 배포 직후 이전 풀이 파일과 새 화면이 섞이지 않도록 변경된 파일의 주소를 버전별로 구분했습니다.
 
 ## v5.3 · 그림을 따라 배우는 실무 기초 수업
 

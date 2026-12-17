@@ -9,7 +9,7 @@ test('배포용 헤더와 HTML 정책이 일치하고 앱 실행과 서체는 �
  assert.ok(headers.includes(meta+"; frame-ancestors 'none'"))
  for(const d of ["default-src 'none'","script-src 'self'","connect-src 'none'","base-uri 'none'","form-action 'none'"])assert.ok(meta.includes(d))
  for(const s of ['nosniff','no-referrer','camera=()','microphone=()','geolocation=()'])assert.ok(headers.includes(s))
- assert.deepEqual(html.match(/<script[^>]*>/g),['<script type="module" src="app.js">'])
+ assert.deepEqual(html.match(/<script[^>]*>/g),['<script type="module" src="app.js?v=5.3.1">'])
  for(const file of readdirSync(new URL('../dist/',import.meta.url)).filter(n=>/\.(?:m?js|css|html)$/.test(n))){
   const content=get(file)
   assert.doesNotMatch(content,/\bfetch\s*\(|sendBeacon|XMLHttpRequest|\bWebSocket\b|\beval\s*\(|\son(?:click|load|input|error)=|(?:src=|url\()["']?https?:/i,file)
@@ -48,4 +48,24 @@ test('변경된 중첩 입력에만 보호 절차를 적용하며 원문과 이�
   assert.equal(JSON.parse(raw).draft,null)
   assert.deepEqual(JSON.parse(raw).final,previous.final)
  }finally{delete globalThis.localStorage}
+})
+
+test('첫 화면부터 수업 풀이까지 바뀐 파일과 이를 부르는 모듈은 같은 배포 버전으로 읽는다',()=>{
+ const html=get('index.html'),tag=html.match(/<span>(v[\d.]+)<\/span>/)[1]
+ const suffix='?v='+tag.slice(1),seen=new Map(),edges=[]
+ function visit(url){
+  const [file]=url.split('?')
+  if(seen.has(file)){assert.equal(seen.get(file),url,file);return}
+  seen.set(file,url)
+  for(const [,child] of get(file).matchAll(/(?:from\s*|import\s*)['"]\.\/([^'"]+\.m?js(?:\?[^'"]*)?)['"]/g)){
+   edges.push([url,child]);visit(child)
+  }
+ }
+ visit(html.match(/<script type="module" src="([^"]+)"/)[1])
+ for(const stem of ['app.js','first-decision.mjs','trial-explainer.mjs','dashboard.mjs','first-steps.mjs','course.mjs','course-content.mjs','course-figures.mjs','reading.mjs','data-view.mjs','data-store.mjs','quick.mjs','roadmap.mjs']){
+  assert.equal(seen.get(stem),stem+suffix,stem)
+ }
+ for(const [from,to] of edges)if(to.includes('?'))assert.ok(from.endsWith(suffix)&&to.endsWith(suffix),from+' → '+to)
+ for(const style of ['course','course-figures','first-decision','experience','privacy'])assert.ok(html.includes('href="'+style+'.css'+suffix+'"'),style)
+ assert.match(html,/<main[^>]*>[^]*새로고침해 주세요[^]*<\/main>/)
 })

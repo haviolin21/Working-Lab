@@ -1,5 +1,5 @@
-import {exampleFigure,conceptFigure} from './course-figures.mjs'
-import {chapters} from './course-content.mjs'
+import {exampleFigure,conceptFigure} from './course-figures.mjs?v=5.3.1'
+import {chapters} from './course-content.mjs?v=5.3.1'
 
 const steps=['개념 익히기','같이 풀기','정리하기']
 const pages=['','example','recap']
@@ -45,7 +45,7 @@ export function syllabus({link,icon,read=new Set(),bookmark},single=false){
   return `<li>${link(path,`<span class="cl-n">${number(c)}강</span><span><small>${c.topic}</small><strong>${c.title}</strong></span>${done?`<span class="cl-done">${icon('tick',16)}읽음</span>`:here?'<span class="cl-done">이어 읽기</span>':''}`,'cl-row')}</li>`
  }).join('')}</ol></section>`
  const {chapter,step,resume}=selected({read,bookmark})
- const jump=single&&read.size!==total?link(lessonPath(chapter,step),number(chapter)+'강 · '+chapter.topic+(resume?' 이어 읽기':' 시작하기'),'btn cl-jump'):''
+ const jump=!single?'':read.size===total?link('cases','연습할 사례 고르기','btn cl-jump'):link(lessonPath(chapter,step),number(chapter)+'강 · '+chapter.topic+(resume?' 이어 읽기':' 시작하기'),'btn cl-jump')
  return `<section class="cl-index"><div class="cl-head">${single?'<h1>실무 기초 수업</h1>':'<h2>수업 목차</h2>'}<span>${progress(read)}</span></div>
  <p>${read.size===total?'복습하고 싶은 수업을 골라 보세요.':'처음이라면 1강부터, 궁금한 일이 있다면 그 수업부터 읽어 보세요.'}</p>${jump}
  <div class="cl-list">${group(0,3,'일상에서 배우는 실무')}${group(3,7,'회사에서 만나는 문제')}</div></section>`
@@ -91,8 +91,9 @@ export function studyPage(route,ui,model){
  const exercise=model.items.find(it=>it.key===c.id)
  const destination=exercise?.destination||c.id
  const label=exercise?.active?'하던 실습 이어가기':exercise?.done?'내 실습 결과 보기':c.topic+' 실습해 보기'
- const primary=end?(next?lessonPath(next):'study'):lessonPath(c,step+1)
- const button=end?(next?'다음 수업 · '+next.topic:'수업 목차로 돌아가기'):step===0?c.forward:'한 문장으로 정리하기'
+ const finished=end&&!next&&read.size===total
+ const primary=finished?'cases':end?(next?lessonPath(next):'study'):lessonPath(c,step+1)
+ const button=finished?'연습할 사례 고르기':end?(next?'다음 수업 · '+next.topic:'수업 목차로 돌아가기'):step===0?c.forward:'한 문장으로 정리하기'
  return `<div class="cl-reader">
  <div class="cl-meta">${link('study','수업 목차','plain')}<span>${number(c)} / ${total}강 · ${c.topic}</span></div>
  <nav class="cl-tabs" aria-label="이 수업의 순서">${steps.map((name,n)=>`<a href="#${lessonPath(c,n)}" ${step===n?'aria-current="step"':''}><span>${n+1}</span>${name}</a>`).join('')}</nav>

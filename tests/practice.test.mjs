@@ -3373,3 +3373,38 @@ test('다른 수업과 실습, 새로고침 사이에서 가정값과 실제 읽
  assert.match(b.follow('study'),/1 \/ 7강 읽음/)
  assert.deepEqual([...b.store],keep)
 })
+
+test('수업에서 들어간 실습만 해당 수업 정리로 복귀하고 다른 사례로 넘어가면 연결이 풀린다',async()=>{
+ for(const {id} of chapters){
+  const recap='study/'+id+'/recap'
+  const a=await lab([],recap)
+  const route=a.view().match(/class="plain cl-practice" href="#([^"]+)"/)[1]
+  a.follow(route)
+  assert.ok(a.header().includes('href="#'+recap+'">← 수업 정리'),route)
+  assert.equal(a.store.size,0)
+  if(route.startsWith('learn/'))a.follow(id)
+  if(id==='reports')a.follow('reports/ops')
+  assert.ok(a.header().includes('href="#'+recap+'"'))
+  a.follow('concepts');a.follow(route)
+  assert.ok(a.header().includes('href="#'+recap+'"'))
+  assert.match(a.follow(recap),/같이 풀어 보면/)
+  a.follow('cases');a.follow(route)
+  assert.doesNotMatch(a.header(),/← 수업 정리/)
+  a.follow(recap);a.follow(id==='meeting'?'experiment':'meeting')
+  assert.doesNotMatch(a.header(),/← 수업 정리/)
+ }
+})
+
+test('7강을 다 읽으면 마지막 정리와 수업 목차에서 연습할 사례를 고를 수 있다',async()=>{
+ const a=await lab([],'study')
+ for(const {id} of chapters){
+  a.follow('study/'+id+'/recap')
+  a.click('reading:'+id+':on')
+ }
+ assert.match(a.view(),/class="btn cl-forward" href="#cases">연습할 사례 고르기/)
+ const b=await lab([...a.store],'study')
+ assert.match(b.view(),/7 \/ 7강 읽음/)
+ assert.match(b.view(),/class="btn cl-jump" href="#cases">연습할 사례 고르기/)
+ b.follow('study/lesson/recap');b.click('reading:lesson:off')
+ assert.match(b.follow('study'),/class="btn cl-jump" href="#study\/lesson/)
+})

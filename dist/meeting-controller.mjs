@@ -1,7 +1,7 @@
 import {pendingResult,revisitChoice,reviewRecord,updateFinal} from './decision-review.mjs'
 import {progressFor} from './progress.mjs'
 import {start,restore,meetingKey,stages,examples,minutesText,ready,choices,meetingReview} from './meeting.mjs'
-import {meetingView} from './meeting-view.mjs'
+import {meetingView} from './meeting-view.mjs?v=5.3.1'
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
 export function meetingPractice({ui,render,notify,modal,confirmBox,popup,experiment}){
  const progress=progressFor(ui)

@@ -1,5 +1,5 @@
 import {draftHint} from './decision-review.mjs'
-import {firstSteps} from './first-steps.mjs'
+import {firstSteps} from './first-steps.mjs?v=5.3.1'
 import {inspectionCase as item,stages,options,samples,actions,flags,checks,human,machine,goal,accuracy,replay,excess,recommendation,proposalOutcome} from './inspection.mjs'
 
 // The shoe and label belong to one listing. Keep the actual size as selectable text.

@@ -1,4 +1,4 @@
-import {readingKeys} from './reading.mjs'
+import {readingKeys} from './reading.mjs?v=5.3.1'
 import {reports,storageKey as reportKey,restore as restoreReport,finished} from './reports.mjs'
 import {inspectionKey,restoreInspection} from './inspection.mjs'
 import {meetingKey,restore as restoreMeeting} from './meeting.mjs'

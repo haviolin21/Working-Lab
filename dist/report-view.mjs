@@ -1,5 +1,5 @@
 import {draftHint} from './decision-review.mjs'
-import {firstSteps} from './first-steps.mjs'
+import {firstSteps} from './first-steps.mjs?v=5.3.1'
 import {reportCase,reports,completed} from './reports.mjs'
 import {topics} from './report-concepts.mjs'
 import {evidence} from './report-figures.mjs'

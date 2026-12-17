@@ -1,7 +1,7 @@
 import {pendingResult,revisitChoice,updateDraftHint} from './decision-review.mjs'
 import {progressFor} from './progress.mjs'
 import {inspectionKey,newInspection,restoreInspection,ready,report,stages,options,goal,excess,proposalOutcome} from './inspection.mjs'
-import {inspectionView} from './inspection-view.mjs'
+import {inspectionView} from './inspection-view.mjs?v=5.3.1'
 
 export function inspectionPractice({ui,render,notify,modal,confirmBox,popup}){
  const progress=progressFor(ui)

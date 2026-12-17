@@ -1,20 +1,20 @@
-import {KEY,OBS,POLICY,inventory,retention,expire,erase,withLock,periods} from './data-store.mjs'
-import {readChapters,readingKeys,markChapter} from './reading.mjs'
-import {comparison as studyComparison} from './course-figures.mjs'
-import {studyPage,studyLink,locationInCourse} from './course.mjs'
-import {dataView,actions as deleteActions,periodLabel} from './data-view.mjs'
+import {KEY,OBS,POLICY,inventory,retention,expire,erase,withLock,periods} from './data-store.mjs?v=5.3.1'
+import {readChapters,readingKeys,markChapter} from './reading.mjs?v=5.3.1'
+import {comparison as studyComparison} from './course-figures.mjs?v=5.3.1'
+import {studyPage,studyLink,locationInCourse} from './course.mjs?v=5.3.1'
+import {dataView,actions as deleteActions,periodLabel} from './data-view.mjs?v=5.3.1'
 import {esc,localRoute,reviewText,privateEntry} from './safety.mjs'
 import {recordStore,sameValue} from './record-store.mjs'
 import {progressFor} from './progress.mjs'
-import {firstSteps,methodsByCase} from './first-steps.mjs'
-import {trialNote,choices as trialChoices} from './trial-explainer.mjs'
-import {meetingPractice} from './meeting-controller.mjs'
-import {experimentPractice} from './experiment-controller.mjs'
-import {reportPractice} from './report-controller.mjs'
-import {inspectionPractice} from './inspection-controller.mjs'
+import {firstSteps,methodsByCase} from './first-steps.mjs?v=5.3.1'
+import {trialNote,choices as trialChoices} from './trial-explainer.mjs?v=5.3.1'
+import {meetingPractice} from './meeting-controller.mjs?v=5.3.1'
+import {experimentPractice} from './experiment-controller.mjs?v=5.3.1'
+import {reportPractice} from './report-controller.mjs?v=5.3.1'
+import {inspectionPractice} from './inspection-controller.mjs?v=5.3.1'
 import {saveText} from './course-button.mjs'
 import {courses,moreForCase,selectedProject,outline,pendingIdeas} from './workshop.mjs'
-import {quickStart,quick,trialPage,probeField} from './quick.mjs'
+import {quickStart,quick,trialPage,probeField} from './quick.mjs?v=5.3.1'
 import {methodKeys} from './sources.mjs'
 import {retrospective} from './retro-controller.mjs'
 import {priorityPractice} from './priority-controller.mjs'
@@ -27,8 +27,8 @@ import {situations,searchTerms,entry,guides,practiceLink} from './glossary.mjs'
 import {road,learned,contrast} from './journey.mjs'
 import {practiceFigure,adjust,priceGraphic,warmFigure} from './visuals.mjs'
 import {steps} from './startup.mjs'
-import {roadmap,mapPanel,topicBody,areas,levelGuide,findCases,filterTypes,relatedPlan} from './roadmap.mjs'
-import {overview,dashboard,introHome,trialHandoff,catalogue,catalogueItems,caseResults,illustration} from './dashboard.mjs'
+import {roadmap,mapPanel,topicBody,areas,levelGuide,findCases,filterTypes,relatedPlan} from './roadmap.mjs?v=5.3.1'
+import {overview,dashboard,introHome,trialHandoff,catalogue,catalogueItems,caseResults,illustration} from './dashboard.mjs?v=5.3.1'
 import {primerFor,exampleBody} from './primer.mjs'
 import {data,fmt,calc} from './case.mjs'
 import {keys,curricula,books,pageOf,move,gotoField,promptFor,answer,evidence,pickSummary,recommended,caseKey} from './study.mjs'
@@ -92,6 +92,7 @@ function nav(){
  if(mode==='practice'){
   const inCase=keys.includes(v)||['inspection','reports','experiment','meeting'].includes(v)
   const exit=v==='inspection'&&fromCheck&&work.source?link('check','← 내 업무 점검','plain'):
+   practiceChapter?link('study/'+practiceChapter+'/recap','← 수업 정리','plain'):
    inCase?link('cases','사례 목록','plain'):link('home','홈으로','plain')
   $('#header').innerHTML=`<div class="shell nav practice"><a class="brand" href="#home"><img src="mark.svg" alt="">Working Lab</a>${exit}</div>`
   return
@@ -1118,7 +1119,7 @@ function workNote(save){
   },()=>{writing=false})
  }else popup('내 판단 정리',paragraph(esc(work.title),esc(work.reason))+carry(work)+(work.evidence?paragraph('더 확인할 근거',esc(work.evidence)):'')+(q?paragraph('결정 전에 확인할 질문',q)+'<p>'+esc(work.report.tip)+'</p>':'')+paragraph('다음 행동',esc(work.action?.trim()||'아직 정하지 않았어요.'))+`<p>다시 볼 날짜 · ${dateText(work.due)}</p><p class="hint">이 탭에서는 이어서 쓸 수 있어요. 마쳤다면 작성한 글을 지울 수 있어요.</p><div class="actions">${act('close','계속 작성','btn white')}${act('endWork','작성 내용 지우기','plain red')}</div>`)
 }
-let readingPosition=null
+let readingPosition=null,practiceChapter=''
 // Only the display changes. Revisit this example in the same tab to see the same comparison.
 ui.views=new Map()
 function render(newPage=false,focusKey=''){
@@ -1161,6 +1162,14 @@ function changePage(){
  openedFromHome=fromList?target:null
  pendingData=null
  const inDictionary=path=>path==='concepts'||path.startsWith('concepts/')
+ // Keep a return path only while practising the chapter we just left.
+ if(!inDictionary(target)){
+  const [page,id]=target.split('/')
+  const topic=page==='learn'?id:page
+  const source=locationInCourse(route)
+  if(source?.step===2)practiceChapter=source.chapter.id
+  if(topic!==practiceChapter)practiceChapter=''
+ }
  if(target.split('/')[0]==='inspection'){
   if(route==='check')fromCheck=!!work.source
  }else if(!inDictionary(target))fromCheck=false
