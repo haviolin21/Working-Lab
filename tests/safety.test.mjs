@@ -9,7 +9,7 @@ test('배포용 헤더와 HTML 정책이 일치하고 앱 실행과 서체는 �
  assert.ok(headers.includes(meta+"; frame-ancestors 'none'"))
  for(const d of ["default-src 'none'","script-src 'self'","connect-src 'none'","base-uri 'none'","form-action 'none'"])assert.ok(meta.includes(d))
  for(const s of ['nosniff','no-referrer','camera=()','microphone=()','geolocation=()'])assert.ok(headers.includes(s))
- assert.deepEqual(html.match(/<script[^>]*>/g),['<script type="module" src="app.js?v=5.3.1">'])
+ assert.deepEqual(html.match(/<script[^>]*>/g),['<script type="module" src="app.js?v=6.0">'])
  for(const file of readdirSync(new URL('../dist/',import.meta.url)).filter(n=>/\.(?:m?js|css|html)$/.test(n))){
   const content=get(file)
   assert.doesNotMatch(content,/\bfetch\s*\(|sendBeacon|XMLHttpRequest|\bWebSocket\b|\beval\s*\(|\son(?:click|load|input|error)=|(?:src=|url\()["']?https?:/i,file)
@@ -62,10 +62,10 @@ test('첫 화면부터 수업 풀이까지 바뀐 파일과 이를 부르는 모
   }
  }
  visit(html.match(/<script type="module" src="([^"]+)"/)[1])
- for(const stem of ['app.js','first-decision.mjs','trial-explainer.mjs','dashboard.mjs','first-steps.mjs','course.mjs','course-content.mjs','course-figures.mjs','reading.mjs','data-view.mjs','data-store.mjs','quick.mjs','roadmap.mjs']){
+ for(const stem of ['app.js','coupon-class.mjs','worked-example.mjs','first-decision.mjs','trial-explainer.mjs','dashboard.mjs','first-steps.mjs','course.mjs','course-content.mjs','course-figures.mjs','reading.mjs','data-view.mjs','data-store.mjs','quick.mjs','roadmap.mjs']){
   assert.equal(seen.get(stem),stem+suffix,stem)
  }
  for(const [from,to] of edges)if(to.includes('?'))assert.ok(from.endsWith(suffix)&&to.endsWith(suffix),from+' → '+to)
- for(const style of ['course','course-figures','first-decision','experience','privacy'])assert.ok(html.includes('href="'+style+'.css'+suffix+'"'),style)
+ for(const style of ['coupon-class','worked-example','course','course-figures','first-decision','experience','privacy'])assert.ok(html.includes('href="'+style+'.css'+suffix+'"'),style)
  assert.match(html,/<main[^>]*>[^]*새로고침해 주세요[^]*<\/main>/)
 })

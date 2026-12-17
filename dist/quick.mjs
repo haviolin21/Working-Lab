@@ -1,6 +1,6 @@
-import {decision,explanation,decide,coached,alternatives,workedExample} from './first-decision.mjs?v=5.3.1'
+import {decision,explanation,decide,coached,alternatives,workedExample} from './first-decision.mjs?v=6.0'
 // Trial answers stay separate until the user explicitly begins a fresh lesson.
-import {choices,insight,support,probeFeedback,recap} from './trial-explainer.mjs?v=5.3.1'
+import {choices,insight,support,probeFeedback,recap} from './trial-explainer.mjs?v=6.0'
 import {books} from './study.mjs'
 import {data,calc,fmt} from './case.mjs'
 const {event,baseline}=data

@@ -1,5 +1,6 @@
+import {inspectionLesson} from './worked-example.mjs?v=6.0'
 import {draftHint} from './decision-review.mjs'
-import {firstSteps} from './first-steps.mjs?v=5.3.1'
+import {firstSteps} from './first-steps.mjs?v=6.0'
 import {inspectionCase as item,stages,options,samples,actions,flags,checks,human,machine,goal,accuracy,replay,excess,recommendation,proposalOutcome} from './inspection.mjs'
 
 // The shoe and label belong to one listing. Keep the actual size as selectable text.
@@ -76,7 +77,7 @@ function quality(s,a,esc,link){
  ${s.quality>=0?msg(s.quality===1?'두 실수의 영향을 구분했어요':'오류 통과와 정상 차단을 나눠 보세요',riskWhy[s.quality]+' 자동 검수에서 실제 오류 50건 중 16건을 놓쳤으니 놓친 비율은 32%예요. 전체 1,000건 중에서는 1.6%예요. 무엇을 기준으로 나눴는지 확인하세요.',s.quality===1):''}
  ${link('concepts/accuracy','정확도 개념 더 알아보기','plain iq-learn')}`
 }
-function results(mask){
+function results(mask,guided){
  const x=replay(mask)
  const stat=(title,v,sub,ok)=>`<div class="${ok?'':'iq-over'}"><span>${title}</span><b>${v}</b><small>${sub}</small></div>`
  return `<div class="iq-numbers">
@@ -84,15 +85,17 @@ function results(mask){
  ${stat('오류 통과',x.missed+'건','최대 4건',x.missed<=goal.limit)}
  ${stat('정상 차단',x.blocked+'건','기존 16건',true)}
  ${stat('총 작업 시간',x.minutes+'분','기존 600분',true)}</div>
- <p class="iq-verdict ${x.eligible?'':'iq-off'}">${x.eligible?'두 기준 충족 · 기존보다 '+(human.minutes-x.minutes)+'분 절약':excess(x)} · 정확도 ${x.accuracy}%</p>`
+ <p class="iq-verdict ${x.eligible?'':'iq-off'}">${x.eligible?'두 기준 충족 · 기존보다 '+(human.minutes-x.minutes)+'분 절약':excess(x)} · 정확도 ${x.accuracy}%</p>
+ ${guided&&mask?inspectionLesson(mask):''}`
 }
 function simulate(s,a,esc,link){
  return `<h1>어떤 상품을 사람이 다시 볼까요?</h1>
  <p>자동 검수 뒤 사람이 <b>최대 100건</b>을 다시 볼 수 있어요. 고객이 잘못된 정보를 볼 위험을 줄이기 위해 오류 통과는 기존처럼 <b>1,000건 중 4건 이하</b>로 유지해야 해요.</p>
  <p class="iq-sub">프로그램이 라벨을 읽은 결과로 상품을 나눴어요. 사진 속 숫자를 잘못 읽을 수도 있어서, 표시된 차이가 모두 실제 오류인 건 아니에요.</p>
+ ${s.guided&&!s.mask?inspectionLesson(0):''}
  <h2>재검토할 상품을 선택하세요 <small>여러 개 선택 가능</small></h2>
  <div class="iq-flags">${flags.map((f,i)=>a('flag:'+i,`<i aria-hidden="true">${s.mask&(1<<i)?'✓':''}</i><span><b>${f.name}</b><small>${f.example}</small></span><strong>${f.count}건</strong>`,'iq-flag','aria-pressed="'+!!(s.mask&(1<<i))+'"')).join('')}</div>
- <div id="iq-results" aria-live="polite" aria-atomic="true">${results(s.mask)}</div>
+ <div id="iq-results" aria-live="polite" aria-atomic="true">${results(s.mask,s.guided)}</div>
  <p class="iq-sub">기준을 넘었다면 다음 단계에서 보류하거나 다른 방식을 제안할 수 있어요.</p>`
 }
 function reviewHelp(s,link){

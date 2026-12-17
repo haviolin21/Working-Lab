@@ -1,5 +1,6 @@
+import {reportLesson} from './worked-example.mjs?v=6.0'
 import {draftHint} from './decision-review.mjs'
-import {firstSteps} from './first-steps.mjs?v=5.3.1'
+import {firstSteps} from './first-steps.mjs?v=6.0'
 import {reportCase,reports,completed} from './reports.mjs'
 import {topics} from './report-concepts.mjs'
 import {evidence} from './report-figures.mjs'
@@ -30,17 +31,19 @@ const countText=s=>s.saved?'검토본 보기':completed(s)===3?s.choice>=0?'검�
 function desk(ui,states){
  const {link,icon}=ui
  const count=states.filter(s=>s.saved).length
+ const first=!count&&!states.some(s=>s.picks.some(p=>p>=0))
  return `<div class="rp-page rp-desk">
  <div class="rp-desk-head"><div><div class="rp-small">실무 연습 · 데이터 해석과 판단 오류</div>
  <h1>보고서에서 놓친 근거 찾기</h1>
- <p>팀 회의에 올릴 초안이 도착했어요. 원자료와 맞지 않거나 너무 앞서간 문장을 찾아 고치고, 팀의 다음 행동을 제안해 보세요.</p></div>${sheet()}</div>
+ <p>${first?'숫자가 맞아도 결론은 달라질 수 있어요. 한 문장부터 같이 고쳐 볼게요.':'검토하던 보고서를 열거나 다른 보고서에서 근거가 부족한 문장을 찾아보세요.'}</p></div>${sheet()}</div>
+ ${first?reportLesson():''}
  ${firstSteps('reports')}
  <div class="rp-row rp-count"><h2>검토할 보고서</h2><span>${count} / 3편 완료</span></div>
  <div class="rp-library">${reports.map((r,i)=>{
   const s=states[i],n=completed(s)
   return link('reports/'+r.id,`<span class="rp-code ${r.color}">${icon(['bars','people','chart'][i],26)}</span>
    <span class="rp-cover"><small>${r.title} · 약 5분${i===0&&!count&&!n?' · 처음이라면 추천':''}</small>
-   <strong>${r.question}</strong><span>${r.sections.map(p=>topics[p.id].name).join(' · ')}</span></span>
+   <strong>${r.question}</strong><span>${!count&&!n?['불만이 접수된 주문과 전체 주문을 비교해요.','누가 설문에 답했는지 살펴봐요.','숫자가 오른 이유를 어디까지 설명할 수 있을까요?'][i]:r.sections.map(p=>topics[p.id].name).join(' · ')}</span></span>
    <span class="rp-go">${countText(s)}${n&&!s.saved&&n<3?' · '+n+'/3':''}</span>`,'rp-document')
  }).join('')}</div>
  ${count===3?'<div class="rp-fix"><b>세 편을 모두 검토했어요.</b><p>다음 회의에서 볼 숫자 하나를 떠올려 보세요. 어떤 기준으로 비교했고 자료에 누가 빠졌는지 점검해 보세요.</p>'+link('check','내 업무 점검하기','plain')+'</div>':''}

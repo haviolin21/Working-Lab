@@ -2231,9 +2231,9 @@ test('회의 자료가 표보다 앞에 있고 전환 취소 후의 첫 선택�
  assert.doesNotMatch(view(),/15,000명|mt:opening:1" aria-pressed="true"/)
  assert.match(click('mt:source:1'),/목표 \+1.5%p/)
 })
-test('첫 질문 바로가기는 실험과 검수의 답이나 저장 기록을 바꾸지 않는다',async()=>{
+test('바로가기는 실험·검수·회의의 답이나 저장 기록을 바꾸지 않는다',async()=>{
  const {follow,click,store}=await lab()
- for(const [route,key] of [['experiment','ab'],['inspection','iq']]){
+ for(const [route,key] of [['experiment','ab'],['inspection','iq'],['meeting','mt']]){
   const before=follow(route)
   assert.match(before,new RegExp('id="'+key+'-question" tabindex="-1"'))
   assert.equal(click(key+':jump'),before)
@@ -3227,9 +3227,9 @@ test('v5.1.2 · 먼저 결정해도 세 방향을 설명하고 재선택은 요�
  }
 })
 
-test('실무 기초 7강은 각 3단계와 대안 두 개, 다른 상황의 풀이, 독립 실습을 제공한다', async()=>{
+test('실무 기초 7강의 목차와 2~7강의 각 3단계, 대안 두 개, 다른 상황의 풀이, 독립 실습을 제공한다', async()=>{
  const a=await lab([],'study')
- const targets=['learn/lesson','learn/review','learn/startup','inspection','reports','experiment','meeting']
+ const targets=['lesson','learn/review','learn/startup','inspection','reports','experiment','meeting']
  assert.deepEqual(chapters.map(c=>c.id),['lesson','review','startup','inspection','reports','experiment','meeting'])
  const directory=a.view()
  assert.equal((directory.match(/class="cl-row"/g)||[]).length,7)
@@ -3241,6 +3241,12 @@ test('실무 기초 7강은 각 3단계와 대안 두 개, 다른 상황의 풀�
    assert.equal((html.match(/<h1>/g)||[]).length,1)
    assert.equal((html.match(/aria-current="step"/g)||[]).length,1)
    assert.doesNotMatch(html,/undefined|NaN|<input|<textarea|data-do="(quick|answer|pick):/)
+  }
+  if(i===0){
+   assert.ok(first.includes(c.term)&&first.includes(c.start.more[1])&&first.includes(path+'/example'))
+   assert.ok(example.includes(c.example.key)&&example.includes(c.example.options[1][1]))
+   assert.ok(summary.includes(c.say)&&summary.includes('class="plain cl-practice" href="#'+targets[i]+'"'))
+   continue
   }
   assert.ok(first.includes(c.term)&&first.includes(c.start.more[1])&&first.includes(path+'/example'))
   assert.equal(c.example.options.length,2)
@@ -3303,9 +3309,9 @@ test('쿠키 계산부터 쇼핑몰까지 한 개당 남는 금액으로 계산�
  for(const n of [before,after,before-after])assert.ok(c.solution.includes((n/10000)+'만 원'))
 })
 
-test('개념에서 다음 이야기로 이어지는 수업은 추가 동작 없이 답과 판단 순서를 알려 준다',async()=>{
+test('2~7강은 추가 동작 없이 답과 판단 순서를 알려 준다',async()=>{
  const a=await lab([],'study')
- for(const c of chapters){
+ for(const c of chapters.slice(1)){
   const start=a.follow('study/'+c.id)
   assert.ok(start.includes('cf-starter')&&start.includes(c.forward)&&start.includes(c.start.reason))
   const example=a.follow('study/'+c.id+'/example')
@@ -3387,7 +3393,7 @@ test('수업에서 들어간 실습만 해당 수업 정리로 복귀하고 다�
   assert.ok(a.header().includes('href="#'+recap+'"'))
   a.follow('concepts');a.follow(route)
   assert.ok(a.header().includes('href="#'+recap+'"'))
-  assert.match(a.follow(recap),/같이 풀어 보면/)
+  assert.match(a.follow(recap),id==='lesson'?/가게 회의에서 이렇게 말해 보세요/:/같이 풀어 보면/)
   a.follow('cases');a.follow(route)
   assert.doesNotMatch(a.header(),/← 수업 정리/)
   a.follow(recap);a.follow(id==='meeting'?'experiment':'meeting')
@@ -3407,4 +3413,201 @@ test('7강을 다 읽으면 마지막 정리와 수업 목차에서 연습할 �
  assert.match(b.view(),/class="btn cl-jump" href="#cases">연습할 사례 고르기/)
  b.follow('study/lesson/recap');b.click('reading:lesson:off')
  assert.match(b.follow('study'),/class="btn cl-jump" href="#study\/lesson/)
+})
+
+test('v5.4 · 회의 자료의 예시, 첫 판단과 업무량 계산을 분리하고 저장한 답만 복원한다',async()=>{
+ const a=await lab([],'study/meeting/recap')
+ const first=a.follow('meeting')
+ assert.match(first,/1,000명씩 비교.*100명 → <strong>112명.*목표 \+10명.*10명 → <strong>14명.*중단선 \+5명/s)
+ assert.match(first,/4명 × 10 = 40명.*절반에게만 적용하면 20명/s)
+ assert.match(first,/목표만 15명으로 바꾸면요.*3명이 부족/s)
+ assert.doesNotMatch(first,/mt:opening:\d" aria-pressed="true"/)
+ assert.doesNotMatch(first.replace(/<details\b[\s\S]*?<\/details>/g,''),/p &lt;|14,751/)
+ assert.match(a.click('mt:source:1'),/목표 \+15명.*목표까지 3명이 모자라요.*목표만 10명으로/s)
+ const c=a.click('mt:source:2')
+ assert.match(c,/중단선을 1명 넘었어요.*먼저 불편을 줄여요/s)
+ assert.doesNotMatch(c,/주 40명은|목표만 10명/)
+ assert.equal(a.store.size,0)
+ const replies=new Set([0,1,2].map(i=>a.click('mt:opening:'+i).match(/class="wx-response" role="status">([^<]+)/)[1]))
+ assert.equal(replies.size,3)
+ a.click('mt:save')
+ const values=[...a.store]
+ assert.doesNotMatch(JSON.stringify(values),/wx-|회의에서 이렇게 말할/)
+ const b=await lab(values,'meeting')
+ assert.match(b.view(),/mt:source:2" aria-pressed="true".*mt:opening:2" aria-pressed="true"/s)
+ assert.match(b.click('mt:next'),/첫 제안 · 운영 중단 후 보완/)
+})
+
+test('v5.4 · 실험에서 1,000명당 목표, 필요 인원, 중단선이 같을 때의 결론과 회의 인계',async()=>{
+ const a=await lab([],'experiment')
+ const run=(...ops)=>ops.forEach(op=>a.click('ab:'+op))
+ run('problem:0','evidence:0','next','audience:0','split:0','metric:0','next')
+ assert.match(a.view(),/100명 → 110명 이상.*14,751명/s)
+ assert.match(a.click('ab:target:15'),/100명 → 115명 이상.*11.5%.*1.5%p/s)
+ assert.match(a.click('ab:mde:5'),/1,000명당 5명 대신 10명/)
+ run('mde:10','next','risk:1','limit:2','next')
+ assert.match(a.view(),/먼저 불편을 줄여요.*정보 수정률이 중단선에 닿았어요/s)
+ run('action:0','next')
+ const header=a.click('mt:bring:current')
+ assert.match(header,/내 실험 결정서 · 1,000명씩 비교.*당일 정보 수정.*20명 → <strong>22명.*중단선과 같아도/s)
+ assert.match(header,/실험에서 내린 결정 · 3단계 가입을 점차 확대/)
+ assert.doesNotMatch(header,/mt:opening:\d" aria-pressed="true"/)
+})
+
+test('v5.4 · 432개 실험 조건의 실험 풀이와 회의 예문은 같은 판단 근거와 단위를 쓴다',async()=>{
+ const {reading,meetingLesson}=await import('../dist/worked-example.mjs')
+ const {examples,start,details}=await import('../dist/meeting.mjs')
+ let count=0
+ for(const audience of [0,1])for(const target of [5,10,15])for(const mde of [5,10,20])for(const weeks of [0,1,2,4])for(const risk of [0,1])for(const limit of [2,5,10]){
+  const s={...examples[0],audience,target,mde,weeks,risk,limit,hypothesis:'<개인 메모>',reason:'이유 원문'}
+  const m=start(s,3),d=details(m),{x}=d
+  const before=JSON.stringify(m)
+  const {board,speech}=meetingLesson(m,d,'')
+  const lesson=reading(x,s)
+  assert.ok(speech.includes(lesson.title))
+  assert.ok(board.includes('목표 +'+target+'명')&&board.includes('중단선 +'+limit+'명'))
+  assert.ok(board.includes('+'+(audience?8:12)+'명'))
+  const extra=risk?(audience?3:2):(audience?6:4)
+  assert.match(speech,[/절반에게 먼저|일부에 먼저/,/보류|모집 기간/,/적용을 멈추고/][x.best])
+  if(extra>=limit)assert.equal(lesson.title,'먼저 불편을 줄여요')
+  if(x.best===0)assert.ok(speech.includes('주 '+(extra*(audience?6:10))+'명은 어떻게'))
+  if(x.early)assert.match(board,/참고만 해요/)
+  assert.doesNotMatch(board+speech,/이유 원문|개인 메모|undefined|NaN|Infinity/)
+  assert.equal(JSON.stringify(m),before)
+  count++
+ }
+ assert.equal(count,432)
+})
+
+test('v5.4 · 재검토 8개 조합을 실제로 선택하고 쉬운 설명을 끄거나 켜도 판단은 유지된다',async()=>{
+ const {replay}=await import('../dist/inspection.mjs')
+ const a=await lab([],'inspection')
+ for(const step of ['first:0','next','sample:1','next','sample:0','next','sample:2','next','quality:1','next'])a.click('iq:'+step)
+ assert.match(a.view(),/60건을 다시 보면.*10건을 잡아요.*6건이 남죠/s)
+ let prev=0
+ for(const i of [1,3,2,6,7,5,4,0]){
+  a.click('iq:flag:'+Math.log2(prev^i));prev=i
+  const x=replay(i)
+  if(i)assert.ok(a.view().includes('놓친 오류 16건 − '+(16-x.missed)+'건 = '+x.missed+'건'))
+  if(x.eligible)assert.match(a.view(),/두 기준을 지키면서/)
+  if(x.count>100)assert.match(a.view(),/건 이상 줄여야/)
+  assert.doesNotMatch(a.click('iq:guide'),/wx-coach/)
+  assert.match(a.click('iq:guide'),/wx-coach/)
+  assert.equal((a.view().match(/data-do="iq:flag:[0-2]"[^>]*aria-pressed="true"/g)||[]).length,x.selected.length)
+ }
+ assert.equal(a.store.size,0)
+})
+
+test('v5.4 · 보고서 앞 예문은 실제 월간 보고서 수치와 진행에 섞이지 않는다',async()=>{
+ const a=await lab([],'reports')
+ assert.match(a.view(),/200개 중 20개 반품.*100개 중 10개 반품.*100개당 5개/s)
+ assert.doesNotMatch(a.view(),/심슨의 역설/)
+ const page=a.follow('reports/ops')
+ assert.match(page,/700건/)
+ assert.doesNotMatch(page,/wx-report|반품이 절반/)
+ assert.equal(a.store.size,0)
+})
+
+test('v6.0 · 첫 방문자는 한 번도 답을 고르지 않고 8장의 풀이와 다음 수업에 도착한다',async()=>{
+ const a=await lab([],'home')
+ assert.match(a.view(),/8장의 이야기 · 답을 고르지 않아도 돼요/)
+ const route=markup=>markup.match(/class="btn cl-(?:start|forward)" href="#([^"]+)"/)?.[1]
+ let next=route(a.view())
+ const order=['','/example','/orders','/balance','/compare','/practice','/apply','/recap']
+ for(const [index,part] of order.entries()){
+  assert.equal(next,'study/lesson'+part)
+  let v=a.follow(next)
+  assert.equal((v.match(/<h1>/g)||[]).length,1)
+  assert.equal((v.match(/aria-current="step"/g)||[]).length,1)
+  assert.ok(v.includes('aria-current="step">'+(index+1)+' / 8'))
+  assert.equal((v.match(/<li>/g)||[]).length,8)
+  assert.doesNotMatch(v,/undefined|NaN|<input|<textarea|data-do="(quick|answer|pick):/)
+  if(index!==7)assert.doesNotMatch(v,/reading:lesson:/)
+  if(index===5||index===6){
+   assert.match(v,/선택 없이 풀이 보기/)
+   assert.equal(route(v),undefined)
+   v=a.click('coupon:'+part.slice(1)+':show')
+   assert.doesNotMatch(v,/aria-pressed="true"/)
+   assert.match(v,index===5?/320만 원.*20만 원 더/s:/9,600원.*400원 더/s)
+  }
+  next=route(v)
+  assert.equal(a.store.size,0)
+ }
+ assert.equal(next,'study/review')
+ assert.match(a.view(),/기여이익.*가게 회의.*한 건에 남는 돈.*60만 원 덜/s)
+ assert.match(a.follow(next),/고객 문의/)
+ assert.match(a.follow('study'),/0 \/ 7강 읽음/)
+ assert.deepEqual([...a.store],[])
+})
+
+test('v6.0 · 쿠폰을 600건 전부에 한 번만 적용하고 할인액과 주문 수를 따로 바꾼다',async()=>{
+ const a=await lab([],'study/lesson')
+ const visible=part=>a.follow('study/lesson'+part).replace(/<details class="cc-menu">[\s\S]*?<\/details>/g,'').replace(/<[^>]*>/g,' ')
+ assert.match(visible(''),/1,000원.*600원.*400원.*800원/s)
+ assert.doesNotMatch(visible(''),/주문이 500건|만 원/)
+ assert.match(visible('/orders'),/500건.*600건.*6,000원.*2,000원.*4,000원.*모두 쿠폰/s)
+ assert.match(visible('/balance'),/6,000원 × 500건.*300만 원.*4,000원 × 600건.*240만 원.*60만 원 덜.*600장.*120만 원/s)
+ assert.match(visible('/compare'),/4,000원 × 600건.*240만 원.*5,000원 × 600건.*300만 원.*580건.*290만 원.*10만 원 덜/s)
+ assert.match(visible('/practice'),/지난주.*300만 원.*4,000원 × 800건/s)
+ assert.match(a.click('coupon:practice:show'),/4,000원 × 800건 = 320만 원.*20만 원 더.*750건.*751건.*나누면 750건/s)
+ assert.equal(4000*750,6000*500)
+ assert.ok(4000*751>6000*500)
+ a.follow('study/lesson/apply')
+ assert.match(a.click('coupon:apply:show'),/1,000원 × 10잔 = 10,000원.*800원 × 12잔 = 9,600원.*400원 더.*13잔.*10,400원/s)
+ assert.equal(a.store.size,0)
+})
+
+test('v6.0 · 예상과 다른 결과도 설명하고 선택은 같은 탭의 해당 장에만 남긴다',async()=>{
+ const a=await lab([],'study/lesson/practice')
+ for(const [part,reason0,reason1] of [['practice',/지난주에는 한 건에 2,000원 더/,/주문이 충분히 늘면/],['apply',/할인한 만큼을 채우지/,/오늘 더 많이 팔았어요/]]){
+  const path='study/lesson/'+part
+  const start=a.follow(path)
+  assert.match(start,/선택 없이 풀이 보기/)
+  for(const [i,why] of [reason0,reason1].entries()){
+   const picked=a.click('coupon:'+part+':'+i)
+   assert.match(picked,why)
+   assert.equal((picked.match(/aria-pressed="true"/g)||[]).length,1)
+   assert.ok(picked.includes('class="btn cl-forward"'))
+   assert.doesNotMatch(picked,/오답|틀렸|정답률/)
+   assert.match(a.follow('home'),new RegExp('href="#'+path+'">이어서 공부하기'))
+   assert.equal(a.follow(path),picked)
+  }
+ }
+ assert.match(a.follow('study/lesson/practice'),/주문이 충분히 늘면/)
+ assert.doesNotMatch(a.follow('lesson'),/coupon:practice|cc-answer/)
+ assert.equal(a.store.size,0)
+ a.follow('study/lesson/recap')
+ a.click('reading:lesson:on')
+ assert.deepEqual([...a.store],[['working-lab:reading:1:lesson','1']])
+ const b=await lab([...a.store],'study/lesson/apply')
+ assert.match(b.view(),/선택 없이 풀이 보기/)
+ assert.doesNotMatch(b.follow('study/lesson/practice'),/aria-pressed="true"/)
+ assert.match(b.follow('study'),/1 \/ 7강 읽음/)
+})
+
+test('v6.0 · 바로 실습한 뒤 출발한 장으로 돌아오고 다른 사례에는 돌아가기 링크를 남기지 않는다',async()=>{
+ const a=await lab([],'study')
+ assert.match(a.follow('learn/lesson'),/href="#study\/lesson">처음이라면/)
+ for(const part of ['','/example','/orders','/balance','/compare','/practice','/apply']){
+  const path='study/lesson'+part
+  const label=a.follow(path).match(/class="plain cc-direct" href="#([^"]+)"/)
+  assert.equal(label[1],'lesson')
+  a.follow(label[1])
+  assert.ok(a.header().includes('href="#'+path+'">← 수업으로'))
+  a.follow('concepts')
+  a.follow('lesson')
+  assert.ok(a.header().includes('href="#'+path+'">← 수업으로'))
+  a.follow('cases')
+  a.follow('lesson')
+  assert.doesNotMatch(a.header(),/← 수업으로/)
+ }
+ assert.equal(a.store.size,0)
+ for(const path of ['study/lesson/unknown','study/review/orders','study/lesson/apply/no','study/lesson/toString'])assert.match(a.follow(path),/class="cl-index"/)
+})
+
+test('v6.0 · 허용된 두 질문과 세 가지 풀이 요청만 받아들인다',async()=>{
+ const {couponAction}=await import('../dist/coupon-class.mjs')
+ for(const part of ['apply','practice','orders','__proto__','toString','recap'])for(const pick of ['0','1','2','show','',undefined,1]){
+  assert.equal(couponAction(part,pick),['practice','apply'].includes(part)&&['0','1','show'].includes(pick))
+ }
 })

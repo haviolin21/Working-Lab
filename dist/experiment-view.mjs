@@ -1,5 +1,6 @@
+import {reading} from './worked-example.mjs?v=6.0'
 import {reviewPanel,transferSaveLabel} from './decision-review.mjs'
-import {firstSteps} from './first-steps.mjs?v=5.3.1'
+import {firstSteps} from './first-steps.mjs?v=6.0'
 import {experimentCase,stepNames,options,targets,detectable,limits,pp,percent,fmt,ready,schedule,outcome,pText,explanation,experimentReview} from './experiment.mjs'
 
 function diagram(){
@@ -75,15 +76,18 @@ function compare(s,{choices,pills,info}){
 function power(s,{pills,info}){
  const p=schedule(s),enough=p.n>=p.required
  const weekly=fmt(p.weekly)
- return `<h1>얼마나 달라져야 확대할까요?</h1><p class="ab-lead">기존 첫 구매율은 10%예요. 목표와 구별하고 싶은 변화의 크기를 정하면 필요한 인원과 일정을 계산해 드려요.</p>
+ const smaller=s.mde===detectable[0]?10:5
+ const alternative=schedule({...s,mde:smaller})
+ return `<h1>얼마나 달라져야 확대할까요?</h1><p class="ab-lead">기존에는 1,000명 중 100명이 구매했어요. 목표를 세우고, 그 차이를 알아보려면 몇 명을 모아야 할지 살펴봐요.</p>
  <div class="ab-grid"><section class="ab-pane"><h2>1. 팀의 성공 기준</h2>
  <p>첫 구매율이 적어도 얼마나 올라야 화면을 바꿀 가치가 있을까요?</p>
  ${pills('target',targets)}
- <p class="ab-sub">10%에서 ${percent(100+s.target)} 이상으로, 1,000명당 최소 ${s.target}명이 더 구매하는 목표예요.</p>
- <h2>2. 최소 검출 효과 · MDE</h2>
- <p>팀의 목표는 바꿀 가치가 있는 변화예요. 여기서는 실험으로 얼마나 작은 변화까지 알아차릴지 정해요.</p>
+ <div class="wx-coach" role="status"><b>1,000명 중 100명 → ${100+s.target}명 이상</b><p>${s.target}명이 더 구매하면 10%에서 ${percent(100+s.target)}가 돼요. 두 비율의 차이가 ${pp(s.target)}예요.</p></div>
+ <h2>2. 얼마나 작은 차이까지 찾을까요?</h2>
+ <p>실험에서 알아차리고 싶은 최소한의 변화를 ‘최소 검출 효과(MDE)’라고 해요. 더 작은 차이를 보려면 더 많은 사람이 필요해요.</p>
  ${pills('mde',detectable)}
- ${s.mde>s.target?tip('팀이 원하는 변화보다 큰 차이에 맞춰 인원을 계산하고 있어요. 목표 크기의 개선을 놓칠 수 있어요.',true):'<p class="ab-sub">작은 변화까지 구별하려면 더 많은 사람이 필요해요. 값을 바꿔 필요한 인원을 비교해 보세요.</p>'}
+ ${s.mde>s.target?tip('팀이 원하는 변화보다 큰 차이에 맞춰 인원을 계산하고 있어요. 목표 크기의 개선을 놓칠 수 있어요.',true):'<p class="ab-sub">지금은 1,000명당 ${s.mde}명의 차이를 찾을 수 있도록 계획해요.</p>'}
+ ${more('차이를 '+smaller+'명으로 정하면요?',`팀의 목표는 그대로 두고, 1,000명당 ${s.mde}명 대신 ${smaller}명의 차이를 찾는다고 해 볼게요. 한 그룹에 필요한 인원은 ${fmt(p.required)}명에서 ${fmt(alternative.required)}명으로 ${alternative.required>p.required?'늘어요':'줄어요'}. 매주 ${weekly}명씩 모으면 권장 모집 기간은 ${p.recommended}주에서 ${alternative.recommended}주가 돼요.`)}
  ${info('mde','최소 검출 효과')}</section>
  <section class="ab-pane ab-data"><div class="ab-kicker">예상 일정 · ${options.audience[s.audience]}</div>
  <div class="ab-kpis" aria-live="polite"><div>그룹당 필요 인원<b>${fmt(p.required)}명</b></div><div>권장 모집 기간<b>${p.recommended}주</b></div></div>
@@ -137,7 +141,7 @@ function comparison(x,s,old){
  <p class="ab-sub">${s.audience!==old.audience?'전체에는 모바일도 포함돼요. 두 결과를 독립된 실험으로 합쳐 해석할 수 없어요.':'같은 가상 자료로 설계를 다시 살펴봤어요. 바꾼 기준으로 결정을 검증하려면 새로 실험해야 해요.'}</p></section>`
 }
 function findings(s,{info,choices,esc}){
- const x=outcome(s)
+ const x=outcome(s),lesson=reading(x,s)
  const check=(name,value,ok)=>`<div class="ab-check"><span>${name}</span><strong class="${ok?'':'ab-caution'}">${value}</strong></div>`
  return `<h1>B의 첫 구매율이 더 높아요. 확대해도 될까요?</h1>
  <p class="ab-lead">${options.audience[s.audience]}를 ${x.weeks}주간 모집하고 마지막 배정 후 7일을 기다렸어요. 총 ${x.days}일, 그룹당 ${fmt(x.n)}명의 가상 결과예요.</p>
@@ -156,7 +160,7 @@ function findings(s,{info,choices,esc}){
  <p class="ab-sub">${x.early?'예정보다 일찍 멈췄으므로 첫 구매율은 참고로만 봐요.':x.stats.significant?'p값이 0.05보다 작아 두 그룹의 첫 구매율 차이는 통계적으로 유의해요. 목표만큼 효과가 크다는 보장까지 해주지는 않아요.':'p값이 0.05보다 크거나 같아 차이가 있다는 근거가 충분하지 않아요. 두 화면의 효과가 같다고 단정하기도 어려워요.'}</p>
  ${more('p값은 어떻게 읽나요?','두 화면의 실제 효과가 같다고 가정할 때, 관측한 만큼 또는 그보다 더 극단적인 차이가 나타날 확률이에요. 이번에는 첫 구매율만 양측 두 비율 z검정으로 비교해요. 중단선은 고객을 보호하기 위한 운영 규칙이에요.')}
  ${info('significance','통계적 유의성')}</section></div>
- <section class="ab-pane ab-focus"><h2>지금 팀에 무엇을 제안할까요?</h2>${choices('action')}
+ <section class="ab-pane ab-focus"><div class="wx-coach"><b>함께 읽은 결론 · ${lesson.title}</b><p>${lesson.why}</p></div><h2>지금 팀에 무엇을 제안할까요?</h2>${choices('action')}
  ${s.action>=0?`<div id="ab-feedback">${tip((x.best===s.action?'사전 기준과 일치해요. ':'처음 정한 기준을 다시 살펴보세요. ')+explanation(s,x),x.best!==s.action)}</div>`:''}
  ${field('reason','결정한 이유와 다음에 확인할 일','예) 어떤 결과가 나오면 지금 내 결정을 바꿀지 적어 보세요.',s,esc)}
  </section>`

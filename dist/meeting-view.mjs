@@ -1,5 +1,6 @@
+import {meetingLesson,openingAdvice} from './worked-example.mjs?v=6.0'
 import {reviewPanel} from './decision-review.mjs'
-import {firstSteps} from './first-steps.mjs?v=5.3.1'
+import {firstSteps} from './first-steps.mjs?v=6.0'
 import {stages,sourceNames,proposals,choices,owners,dates,details,ready,minutes,meetingReview} from './meeting.mjs'
 import {fmt,pp,options} from './experiment.mjs'
 export function meetingTile(ui,mode='home'){
@@ -17,8 +18,8 @@ export function meetingView(m,ui,{saved=false,archive=false,hasExperiment=false,
  const study=(id,title)=>link('concepts/'+id,title+' 더 알아보기','plain')
  const source=m.source===3?'내 실험 결정서':'예시 · '+sourceNames[m.source]
  const sources=['A · 전체','B · 목표 상향','C · 모바일',...(hasExperiment||m.source===3?['내 실험 결정서']:[])]
- const evidence=`<aside class="ab-pane ab-data mt-evidence" ${!m.step?'id="mt-evidence" tabindex="-1" aria-labelledby="mt-source"':''}>
- <div class="ab-kicker" ${!m.step?'id="mt-source"':''}>${m.step?source:sources[m.source]} · 5단계에서 3단계로</div>
+ const evidence=`<aside class="ab-pane ab-data mt-evidence">
+ <div class="ab-kicker">${m.step?source:sources[m.source]} · 5단계에서 3단계로</div>
  <p>${options.audience[s.audience]} · 그룹당 ${fmt(x.n)}명 <span>(필요 ${fmt(x.plan.required)}명)</span></p>
  <dl>${[['가입 완료율','+'+pp(x.signup.diff),'중간 지표'],['7일 내 첫 구매율','+'+pp(x.purchase.diff),'목표 +'+pp(s.target)],['당일 '+signal+'률','+'+pp(x.safety.diff),'중단선 +'+pp(s.limit)]].map(r=>`<div><dt>${r[0]}</dt><dd>${r[1]}<small>${r[2]}</small></dd></div>`).join('')}</dl>
  <p class="ab-sub">${esc(stats)} ${x.early?'구매 수치는 참고만 하세요.':''}</p>
@@ -32,12 +33,13 @@ export function meetingView(m,ui,{saved=false,archive=false,hasExperiment=false,
  ]
  let body
  if(!m.step){
-  body=`<h1>새 가입 화면을 어디까지 적용할까요?</h1><p class="ab-lead">자료를 고르고 첫 의견을 정하세요. 세 동료의 질문을 들은 뒤 제안을 바꿀 수 있어요.</p>
-  <section class="mt-sources" aria-label="회의에 쓸 자료"><h2>회의에 쓸 자료</h2>
+  const {board,speech}=meetingLesson(m,d,evidence)
+  body=`<h1>새 가입 화면을 어디까지 적용할까요?</h1><p class="ab-lead">가입을 5단계에서 3단계로 줄였어요. 첫 구매와 고객 불편을 함께 살펴봐요.</p>
+  <section class="mt-sources" aria-label="회의에 쓸 자료"><div class="wx-source-head"><h2>회의에 쓸 자료</h2>${btn('jump','첫 제안으로 이동 ↓','plain wl-jump','aria-controls="mt-question"')}</div>
   ${pick('source',sources,m.source,'mt-source-options')}</section>
-  <div class="ab-grid mt-start">${evidence}<section class="ab-pane mt-opening">
-  <h2>어떤 의견으로 시작할까요?</h2>${pick('opening',proposals,m.opening,'ab-pills')}
-  <p class="ab-sub">회의록에서 첫 제안과 최종 제안을 비교해요.</p></section></div>
+  <div class="ab-grid mt-start">${board}<section class="ab-pane mt-opening">${speech}
+  <h2 id="mt-question" tabindex="-1">어떤 의견으로 시작할까요?</h2>${pick('opening',proposals,m.opening,'ab-pills')}
+  ${openingAdvice(m,d)}</section></div>
   ${firstSteps('meeting')}
   <div class="ab-row">${study('stakeholder','이해관계자와 반론')}${hasExperiment||m.source===3?'':link('experiment','내 실험부터 설계하기','plain')}</div>`
  }else if(m.step<=3){

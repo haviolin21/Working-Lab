@@ -1,5 +1,5 @@
 import {data,fmt,rate,calc} from './case.mjs'
-import {choices,predictions,cohorts,crowds} from './trial-explainer.mjs?v=5.3.1'
+import {choices,predictions,cohorts,crowds} from './trial-explainer.mjs?v=6.0'
 
 const {baseline,event}=data
 const extra=event.orders-baseline.orders

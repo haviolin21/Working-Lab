@@ -1,0 +1,76 @@
+/* Keep the explanation and the controls in reading order at narrow widths. */
+.wx-board,.wx-report,.wx-coach,.wx-speech,.wx-response{
+ --leaf:#06634e;--ink:#173e36;--muted:#47665c;
+ color:var(--ink);line-height:1.58;word-break:keep-all;overflow-wrap:anywhere;
+ font-variant-numeric:tabular-nums
+}
+.wx-board{background:#fff;scroll-margin-top:74px}
+.mt-start .wx-board p,.wx-report p,.wx-speech p,.wx-coach p{margin:5px 0 0;font-size:1rem;line-height:1.58}
+.wx-board .wx-intro{color:var(--muted)}
+.wx-row{--accent:var(--leaf);--track:#dcece7;padding:17px 0 15px}
+.wx-row+.wx-row{border-top:1px solid #dce7e2}
+.wx-row.wx-attention{--accent:#9c470e;--track:#f8e6d3}
+.wx-label,.wx-legend{display:flex;flex-wrap:wrap;gap:3px 10px;justify-content:space-between;align-items:baseline}
+.wx-label{font-size:1.06rem}
+.wx-label span,.wx-legend span{color:var(--muted)}
+.wx-label strong,.wx-legend strong{color:var(--accent)}
+.wx-range{margin:12px 1px 9px;height:10px;border-radius:8px;position:relative;background:var(--track)}
+.wx-range i{display:block;background:var(--accent);height:100%;border-radius:inherit}
+.wx-range em{position:absolute;height:20px;border-left:3px solid #203934;box-shadow:0 0 0 1px #fff;top:-5px}
+.wx-legend{font-size:.94rem}
+.wx-legend span:before{content:"";display:inline-block;background:#203934;width:3px;height:.8em;margin-right:6px}
+.wx-coach,.wx-speech,.wx-report>div:last-child{border-radius:14px;padding:17px 18px;background:#eaf6f0}
+.wx-coach b,.wx-speech b,.wx-report>div:last-child>b{font-size:1.05rem;color:var(--leaf)}
+.wx-more{margin-top:8px;border-top:1px solid #d7e6df}
+.wx-more summary{display:list-item;padding:12px 2px;min-height:44px;cursor:pointer;color:var(--leaf);font-weight:650;line-height:1.45}
+.wx-more summary:focus-visible{outline:2px solid var(--leaf);outline-offset:2px}
+.wx-more[open]{padding-bottom:8px}
+.wx-more+.wx-more{margin-top:0}
+.wx-board .mt-evidence{box-shadow:none;border:0;padding:14px;margin-top:12px}
+.wx-board .mt-evidence dl>div{display:flex;flex-wrap:wrap;justify-content:space-between}
+.wx-speech{background:#eef4ff;color:#233f60}
+.wx-speech b{color:#224f81}
+.wx-speech small{display:block;margin-bottom:4px;font-size:.91rem;color:#425c76}
+.wx-response{padding:12px 14px;background:#edf7f2;border-left:3px solid var(--leaf);margin-top:15px}
+.wx-coach{margin:14px 0}
+.ab-data .wx-coach{background:white}
+.wx-report{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:22px;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:24px;margin:18px 0 12px}
+.wx-report h2{font-size:1.17rem;margin:7px 0}
+.wx-orders{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.wx-orders div{flex:1 1 138px;background:#f2f6f5;border-radius:12px;padding:12px;color:var(--muted);font-size:.94rem}
+.wx-orders b{display:block;margin:4px 0;font-size:1rem;color:var(--ink)}
+.wx-report .wx-more{margin-top:14px;border-color:#c3ddd1}
+@media(max-width:840px){
+ .wx-report{grid-template-columns:minmax(0,1fr);gap:14px;padding:15px}
+ .mt-start .wx-board,.mt-start .mt-opening{padding:15px}
+ .wx-row{padding:13px 0}
+ .wx-speech,.wx-coach,.wx-report>div:last-child{padding:13px 14px}
+ .wx-board .mt-evidence{padding:10px}
+ .wx-row .wx-label{font-size:1rem}
+ .wx-orders div{padding:10px;flex-basis:120px}
+ .wx-more summary{padding:11px 0}
+}
+@media(forced-colors:active){
+ .wx-range i{background:Highlight;forced-color-adjust:none}
+ .wx-range em,.wx-legend span:before{border-left:3px solid CanvasText}
+}
+
+.wx-source-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 10px}
+.wx-source-head h2{margin:0}
+.wx-source-head button.plain.wl-jump{font-size:.94rem}
+#mt-question{scroll-margin-top:74px}
+#mt-question:focus-visible{outline:2px solid var(--deep);outline-offset:3px}
+.mt-start .wx-speech details{margin-top:10px;border-color:#cddbee}
+.mt-start .wx-speech summary{color:#224f81}
+@media(max-width:840px){
+ .mt-sources{margin-top:5px}
+ .mt-start .wx-row{padding:9px 0}
+ .mt-start .wx-board .wx-intro{font-size:.94rem;margin-top:3px}
+ .mt-start .wx-label,.mt-start .wx-row p{font-size:.97rem}
+ .mt-start .wx-range{margin-block:9px 6px}
+ .mt-start .wx-more{margin-top:0}
+ .mt-start details.wx-more:not([open]) summary{padding-block:10px}
+ .mt-start .wx-speech{padding:12px 14px 2px}
+ .mt-start .wx-speech:not(:has(details)){padding-bottom:14px}
+ .mt-start .mt-opening h2{margin-top:14px}
+}

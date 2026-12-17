@@ -4,7 +4,19 @@
 
 [Working Lab](https://working-lab.yuntaek-ha.workers.dev/) · [실무 기초 수업 7강](https://working-lab.yuntaek-ha.workers.dev/#study) · [쿠폰 1분 체험](https://working-lab.yuntaek-ha.workers.dev/#try) · [학습 로드맵](https://working-lab.yuntaek-ha.workers.dev/#roadmap)
 
-현재 공개 버전은 **v5.3.1**입니다.
+현재 공개 버전은 **v6.0**입니다.
+
+## v6.0 · 처음 배우는 쇼핑몰 쿠폰 수업
+
+[쿠키 가게 첫날](https://working-lab.yuntaek-ha.workers.dev/#study/lesson)에서 첫 주문 영수증을 읽고, 쿠키 한 개와 선물 상자 한 주문에 얼마가 남는지 함께 계산합니다. 주문이 100건 늘어도 왜 60만 원이 덜 남는지 살펴본 뒤 [쿠폰 금액](https://working-lab.yuntaek-ha.workers.dev/#study/lesson/compare)과 [주문 수](https://working-lab.yuntaek-ha.workers.dev/#study/lesson/practice)를 하나씩 바꿔 비교합니다.
+
+- 8장으로 구성된 첫 수업은 답을 고르지 않아도 끝까지 읽을 수 있습니다. 6장과 [7장 레모네이드 가게](https://working-lab.yuntaek-ha.workers.dev/#study/lesson/apply)에서 ‘선택 없이 풀이 보기’를 누르면 계산과 이유가 나옵니다.
+- 선택을 바꾸면서 설명을 비교할 수 있습니다. 수업에서 예상한 답은 새로고침하면 사라집니다. 정리 화면에서 직접 표시한 읽음은 해당 브라우저에 저장됩니다.
+- 바로 실습을 시작해도 상단에서 읽던 장으로 돌아갈 수 있습니다. 나머지 여섯 수업은 기존 순서로 진행됩니다.
+
+## v5.4 · 응용 실습의 풀이
+
+상품 검수, 보고서, 실험 설계, 회의 실습에서 수치를 읽는 방법과 예문을 먼저 확인할 수 있습니다. 예시를 열어 본 것만으로 내 실습 답이 바뀌지 않습니다.
 
 ## v5.3.1 · 수업과 실습 연결
 

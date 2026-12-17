@@ -1,9 +1,11 @@
-import {exampleFigure,conceptFigure} from './course-figures.mjs?v=5.3.1'
-import {chapters} from './course-content.mjs?v=5.3.1'
+import {couponClass,couponPages} from './coupon-class.mjs?v=6.0'
+import {exampleFigure,conceptFigure} from './course-figures.mjs?v=6.0'
+import {chapters} from './course-content.mjs?v=6.0'
 
 const steps=['개념 익히기','같이 풀기','정리하기']
 const pages=['','example','recap']
-const lessonPath=(c,i=0)=>'study/'+c.id+(i?'/'+pages[i]:'')
+const partsFor=c=>c?.id==='lesson'?couponPages.map(p=>p[0]):pages
+const lessonPath=(c,i=0)=>'study/'+c.id+(i?'/'+partsFor(c)[i]:'')
 const number=c=>chapters.indexOf(c)+1
 const total=chapters.length
 const progress=read=>`${read.size} / ${total}강 읽음`
@@ -12,8 +14,8 @@ const nextUnread=read=>chapters.find(c=>!read.has(c.id))
 export function locationInCourse(route){
  const [area,id,part='',extra]=route.split('/')
  const chapter=chapters.find(c=>c.id===id)
- const step=pages.indexOf(part)
- return area==='study'&&chapter&&step>=0&&extra===undefined?{chapter,step}:null
+ const step=partsFor(chapter).indexOf(part)
+ return area==='study'&&chapter&&step>=0&&extra===undefined?{chapter,step,part}:null
 }
 function selected({read,bookmark}){
  if(bookmark&&!read.has(bookmark.chapter.id))return {...bookmark,resume:true}
@@ -26,7 +28,7 @@ export function studyHero(ui){
  const first=!done&&number(c)===1&&!resume
  const title=done?'일곱 수업을 다 읽었어요.':first?'쿠키 한 개를 팔면<br>얼마가 남을까요?':c.title
  const lead=done?'이제 익숙한 사례를 골라 내 판단을 설명해 보세요. 다시 읽고 싶은 수업은 아래 목차에서 열 수 있어요.':
- first?'쿠키를 더 많이 팔았는데 어제보다 돈이 덜 남았어요. 가게 주인과 함께 그 이유를 찾아볼까요?':c.goal
+ first?'쿠키 가게에서 일하는 첫날이에요. 쿠키 하나부터 쇼핑몰 할인 행사까지, 옆에서 같이 계산해 볼게요.':c.goal
  const dest=done?'cases':lessonPath(c,step)
  const button=done?'연습할 사례 고르기':resume?'이어서 공부하기':first?'첫 수업 시작하기':number(c)+'강 시작하기'
  const img=first?'basket':c.id==='startup'&&!done?'running':'learning'
@@ -34,7 +36,7 @@ export function studyHero(ui){
  <div class="cl-copy"><div class="cl-label">${icon('book',18)}실무 기초 수업 <span>${done?'모두 읽음':number(c)+'강 · '+c.topic}</span></div>
  <h1>${title}</h1><p>${lead}</p>
  <div class="cl-cta">${link(dest,button,'btn cl-start')}
- <span>${done?'실습에서는 내 판단을 직접 적어 봐요.':resume?steps[step]+'부터 이어서 읽어요.':'그림과 풀이를 편하게 따라오세요.'}</span></div></div>
+ <span>${done?'실습에서는 내 판단을 직접 적어 봐요.':resume?(c.id==='lesson'?couponPages[step][2]:steps[step])+'부터 이어서 읽어요.':first?'8장의 이야기 · 답을 고르지 않아도 돼요.':'그림과 풀이를 편하게 따라오세요.'}</span></div></div>
  <img src="${img}.webp" width="450" height="300" alt="" fetchpriority="high"></section>`
 }
 export function syllabus({link,icon,read=new Set(),bookmark},single=false){
@@ -86,6 +88,7 @@ export function studyPage(route,ui,model){
  const at=locationInCourse(route)
  if(!at)return `<div class="shell cl-library">${syllabus(ui,true)}
  <div class="cl-other">${link('try','쇼핑몰 쿠폰 1분 체험','plain')}${link('roadmap','학습 로드맵','plain')}</div></div>`
+ if(at.chapter.id==='lesson')return couponClass(at,ui,model)
  const {chapter:c,step}=at,end=step===2
  const next=chapters[number(c)]
  const exercise=model.items.find(it=>it.key===c.id)

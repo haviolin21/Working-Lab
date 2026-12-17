@@ -1,7 +1,7 @@
 import {pendingResult,revisitChoice,reviewRecord,updateFinal} from './decision-review.mjs'
 import {progressFor} from './progress.mjs'
 import {start,restore,meetingKey,stages,examples,minutesText,ready,choices,meetingReview} from './meeting.mjs'
-import {meetingView} from './meeting-view.mjs?v=5.3.1'
+import {meetingView} from './meeting-view.mjs?v=6.0'
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
 export function meetingPractice({ui,render,notify,modal,confirmBox,popup,experiment}){
  const progress=progressFor(ui)
@@ -77,6 +77,7 @@ export function meetingPractice({ui,render,notify,modal,confirmBox,popup,experim
   table?.scrollIntoView?.({block:'start'})
  }
  function click(k,arg){
+  if(k==='jump'&&m.step===0&&!archive)return revisitChoice('#mt-question','start')
   if(k==='bring'){
    const s=experiment(arg==='saved')
    if(s)return changeSource(start(s,3))
@@ -136,7 +137,7 @@ export function meetingPractice({ui,render,notify,modal,confirmBox,popup,experim
   else return
   progress.touch(meetingKey)
   render(false,'mt:'+k+':'+arg)
-  document.querySelector('#mt-feedback')?.scrollIntoView?.({block:'nearest'})
+  document.querySelector('#mt-feedback, .wx-response')?.scrollIntoView?.({block:'nearest'})
  }
  function returnToAnswer(){
   if(archive||m.step===5)return

@@ -1,4 +1,4 @@
-import {periods} from './data-store.mjs?v=5.3.1'
+import {periods} from './data-store.mjs?v=6.0'
 const names={mine:'내 실제 업무와 회고',observations:'내 관찰 노트',reading:'기초 수업 읽음 표시',basic:'기본 사례와 가상 업무',applied:'응용 사례 진도와 결과',projects:'프로젝트 노트와 계획'}
 export const periodLabel=n=>n?n+'일':'직접 삭제할 때까지'
 const removeSession=act=>act('clearData:session','이 탭의 연습 끝내기','plain red')

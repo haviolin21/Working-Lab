@@ -2,7 +2,7 @@ import {revisitChoice,updateDraftHint} from './decision-review.mjs'
 import {progressFor} from './progress.mjs'
 import {reports,findReport,emptyReport,completed,finished,restore,advance,asText,storageKey} from './reports.mjs'
 import {evidence} from './report-figures.mjs'
-import {reportView} from './report-view.mjs?v=5.3.1'
+import {reportView} from './report-view.mjs?v=6.0'
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
 export function reportPractice({ui,render,notify,confirmBox,modal,popup}){
  const progress=progressFor(ui)
