@@ -1,7 +1,7 @@
 import {pendingResult,revisitChoice,reviewRecord,updateFinal} from './decision-review.mjs'
 import {progressFor} from './progress.mjs'
 import {options,targets,detectable,limits,initial,ready,restoreExperiment,experimentKey,brief,stepNames,experimentReview} from './experiment.mjs'
-import {experimentView} from './experiment-view.mjs?v=6.0'
+import {experimentView} from './experiment-view.mjs?v=6.1'
 
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
 function readSnapshot(data,complete){

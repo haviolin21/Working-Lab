@@ -1,6 +1,6 @@
-import {reading} from './worked-example.mjs?v=6.0'
+import {reading} from './worked-example.mjs?v=6.1'
 import {reviewPanel,transferSaveLabel} from './decision-review.mjs'
-import {firstSteps} from './first-steps.mjs?v=6.0'
+import {firstSteps} from './first-steps.mjs?v=6.1'
 import {experimentCase,stepNames,options,targets,detectable,limits,pp,percent,fmt,ready,schedule,outcome,pText,explanation,experimentReview} from './experiment.mjs'
 
 function diagram(){

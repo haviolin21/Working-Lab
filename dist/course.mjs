@@ -1,10 +1,17 @@
-import {couponClass,couponPages} from './coupon-class.mjs?v=6.0'
-import {exampleFigure,conceptFigure} from './course-figures.mjs?v=6.0'
-import {chapters} from './course-content.mjs?v=6.0'
+import {guidedLesson,guideAction} from './lesson-reader.mjs?v=6.1'
+import {reviewGuide} from './review-class.mjs?v=6.1'
+import {couponGuide} from './coupon-class.mjs?v=6.1'
+import {exampleFigure,conceptFigure} from './course-figures.mjs?v=6.1'
+import {chapters} from './course-content.mjs?v=6.1'
 
 const steps=['개념 익히기','같이 풀기','정리하기']
 const pages=['','example','recap']
-const partsFor=c=>c?.id==='lesson'?couponPages.map(p=>p[0]):pages
+const guides=new Map([['lesson',couponGuide],['review',reviewGuide]])
+const partsFor=c=>guides.get(c?.id)?.pages.map(p=>p[0])||pages
+export function guideChoice(at,action,part,choice){
+ const guide=guides.get(at?.chapter.id)
+ return !!guide&&guide.action===action&&at.part===part&&guideAction(guide,part,choice)
+}
 const lessonPath=(c,i=0)=>'study/'+c.id+(i?'/'+partsFor(c)[i]:'')
 const number=c=>chapters.indexOf(c)+1
 const total=chapters.length
@@ -36,7 +43,7 @@ export function studyHero(ui){
  <div class="cl-copy"><div class="cl-label">${icon('book',18)}실무 기초 수업 <span>${done?'모두 읽음':number(c)+'강 · '+c.topic}</span></div>
  <h1>${title}</h1><p>${lead}</p>
  <div class="cl-cta">${link(dest,button,'btn cl-start')}
- <span>${done?'실습에서는 내 판단을 직접 적어 봐요.':resume?(c.id==='lesson'?couponPages[step][2]:steps[step])+'부터 이어서 읽어요.':first?'8장의 이야기 · 답을 고르지 않아도 돼요.':'그림과 풀이를 편하게 따라오세요.'}</span></div></div>
+ <span>${done?'실습에서는 내 판단을 직접 적어 봐요.':resume?(guides.get(c.id)?.pages[step][2]??steps[step])+'부터 이어서 읽어요.':guides.has(c.id)?'8장의 이야기 · 답을 고르지 않아도 돼요.':'그림과 풀이를 편하게 따라오세요.'}</span></div></div>
  <img src="${img}.webp" width="450" height="300" alt="" fetchpriority="high"></section>`
 }
 export function syllabus({link,icon,read=new Set(),bookmark},single=false){
@@ -88,7 +95,8 @@ export function studyPage(route,ui,model){
  const at=locationInCourse(route)
  if(!at)return `<div class="shell cl-library">${syllabus(ui,true)}
  <div class="cl-other">${link('try','쇼핑몰 쿠폰 1분 체험','plain')}${link('roadmap','학습 로드맵','plain')}</div></div>`
- if(at.chapter.id==='lesson')return couponClass(at,ui,model)
+ const guide=guides.get(at.chapter.id)
+ if(guide)return guidedLesson(at,ui,model,guide,number(at.chapter),chapters[number(at.chapter)])
  const {chapter:c,step}=at,end=step===2
  const next=chapters[number(c)]
  const exercise=model.items.find(it=>it.key===c.id)

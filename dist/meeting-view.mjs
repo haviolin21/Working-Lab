@@ -1,6 +1,6 @@
-import {meetingLesson,openingAdvice} from './worked-example.mjs?v=6.0'
+import {meetingLesson,openingAdvice} from './worked-example.mjs?v=6.1'
 import {reviewPanel} from './decision-review.mjs'
-import {firstSteps} from './first-steps.mjs?v=6.0'
+import {firstSteps} from './first-steps.mjs?v=6.1'
 import {stages,sourceNames,proposals,choices,owners,dates,details,ready,minutes,meetingReview} from './meeting.mjs'
 import {fmt,pp,options} from './experiment.mjs'
 export function meetingTile(ui,mode='home'){

@@ -1,21 +1,20 @@
-import {couponAction} from './coupon-class.mjs?v=6.0'
-import {KEY,OBS,POLICY,inventory,retention,expire,erase,withLock,periods} from './data-store.mjs?v=6.0'
-import {readChapters,readingKeys,markChapter} from './reading.mjs?v=6.0'
-import {comparison as studyComparison} from './course-figures.mjs?v=6.0'
-import {studyPage,studyLink,locationInCourse} from './course.mjs?v=6.0'
-import {dataView,actions as deleteActions,periodLabel} from './data-view.mjs?v=6.0'
+import {KEY,OBS,POLICY,inventory,retention,expire,erase,withLock,periods} from './data-store.mjs?v=6.1'
+import {readChapters,readingKeys,markChapter} from './reading.mjs?v=6.1'
+import {comparison as studyComparison} from './course-figures.mjs?v=6.1'
+import {studyPage,studyLink,locationInCourse,guideChoice} from './course.mjs?v=6.1'
+import {dataView,actions as deleteActions,periodLabel} from './data-view.mjs?v=6.1'
 import {esc,localRoute,reviewText,privateEntry} from './safety.mjs'
 import {recordStore,sameValue} from './record-store.mjs'
 import {progressFor} from './progress.mjs'
-import {firstSteps,methodsByCase} from './first-steps.mjs?v=6.0'
-import {trialNote,choices as trialChoices} from './trial-explainer.mjs?v=6.0'
-import {meetingPractice} from './meeting-controller.mjs?v=6.0'
-import {experimentPractice} from './experiment-controller.mjs?v=6.0'
-import {reportPractice} from './report-controller.mjs?v=6.0'
-import {inspectionPractice} from './inspection-controller.mjs?v=6.0'
+import {firstSteps,methodsByCase} from './first-steps.mjs?v=6.1'
+import {trialNote,choices as trialChoices} from './trial-explainer.mjs?v=6.1'
+import {meetingPractice} from './meeting-controller.mjs?v=6.1'
+import {experimentPractice} from './experiment-controller.mjs?v=6.1'
+import {reportPractice} from './report-controller.mjs?v=6.1'
+import {inspectionPractice} from './inspection-controller.mjs?v=6.1'
 import {saveText} from './course-button.mjs'
 import {courses,moreForCase,selectedProject,outline,pendingIdeas} from './workshop.mjs'
-import {quickStart,quick,trialPage,probeField} from './quick.mjs?v=6.0'
+import {quickStart,quick,trialPage,probeField} from './quick.mjs?v=6.1'
 import {methodKeys} from './sources.mjs'
 import {retrospective} from './retro-controller.mjs'
 import {priorityPractice} from './priority-controller.mjs'
@@ -28,8 +27,8 @@ import {situations,searchTerms,entry,guides,practiceLink} from './glossary.mjs'
 import {road,learned,contrast} from './journey.mjs'
 import {practiceFigure,adjust,priceGraphic,warmFigure} from './visuals.mjs'
 import {steps} from './startup.mjs'
-import {roadmap,mapPanel,topicBody,areas,levelGuide,findCases,filterTypes,relatedPlan} from './roadmap.mjs?v=6.0'
-import {overview,dashboard,introHome,trialHandoff,catalogue,catalogueItems,caseResults,illustration} from './dashboard.mjs?v=6.0'
+import {roadmap,mapPanel,topicBody,areas,levelGuide,findCases,filterTypes,relatedPlan} from './roadmap.mjs?v=6.1'
+import {overview,dashboard,introHome,trialHandoff,catalogue,catalogueItems,caseResults,illustration} from './dashboard.mjs?v=6.1'
 import {primerFor,exampleBody} from './primer.mjs'
 import {data,fmt,calc} from './case.mjs'
 import {keys,curricula,books,pageOf,move,gotoField,promptFor,answer,evidence,pickSummary,recommended,caseKey} from './study.mjs'
@@ -515,6 +514,7 @@ function learn(){
  return `<div class="narrow panel primer">
  <div class="row"><small>${p.caseName} · 개념 먼저</small>${link('cases','사례 목록','plain')}</div>
  ${key==='lesson'&&!revisit?link('study/lesson','처음이라면 쿠키 가게 이야기부터 읽기','plain cc-primer'):''}
+ ${key==='review'&&!revisit?link('study/review','처음이라면 컵과 냄비 이야기부터 읽기','plain cc-primer'):''}
  ${purpose(key,scratch.view??0,ui)}
  <aside class="wl-method"><b>${methodsByCase[key][0]}</b><p>${methodsByCase[key][1]}</p></aside>
  <details class="extra-primer" ${scratch.extra?'open':''}><summary>${icon('book',18)} ${key==='lesson'?'쿠키 판매로 연습하기':p.name+' · 쉬운 예시로 이해하기'}</summary>
@@ -1169,7 +1169,7 @@ function changePage(){
   const [page,id]=target.split('/')
   const topic=page==='learn'?id:page
   const source=locationInCourse(route)
-  if(source&&(source.part==='recap'||source.chapter.id==='lesson')){
+  if(source&&(source.part==='recap'||['lesson','review'].includes(source.chapter.id))){
    practiceChapter=source.chapter.id
    practiceFrom=route
   }
@@ -1396,10 +1396,10 @@ document.addEventListener('click',e=>{
  const idKey=t.dataset.do,[a,b,i]=idKey.split(':')
  const key=activeKey(),s=state(key)
  if(s&&keys.includes(route)&&['pick','advance','previous','lab','answer'].includes(a))s.touched=progressFor(ui).tick()
- if(a==='coupon'){
+ if(a==='coupon'||a==='workload'){
   const current=locationInCourse(route)
-  if(current?.chapter.id!=='lesson'||current.part!==b||!couponAction(b,i))return
-  ui.views.set('coupon-'+b,i)
+  if(!guideChoice(current,a,b,i))return
+  ui.views.set(a+'-'+b,i)
   render(false,i==='show'?'':idKey)
   const answer=main.querySelector('#cc-answer')
   if(i==='show')answer?.focus?.({preventScroll:true})
@@ -1408,7 +1408,7 @@ document.addEventListener('click',e=>{
  }
  if(a==='demonstrate'){
   const current=locationInCourse(route)
-  if(current?.step!==1||current.chapter.id!==b)return
+  if(current?.part!=='example'||current.chapter.id!==b)return
   const next=studyComparison(b,ui.views.get(b)).next
   ui.views.set(b,next)
   const region=main.querySelector('#cf-observation')

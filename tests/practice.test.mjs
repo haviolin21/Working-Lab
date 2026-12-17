@@ -3227,9 +3227,9 @@ test('v5.1.2 · 먼저 결정해도 세 방향을 설명하고 재선택은 요�
  }
 })
 
-test('실무 기초 7강의 목차와 2~7강의 각 3단계, 대안 두 개, 다른 상황의 풀이, 독립 실습을 제공한다', async()=>{
+test('실무 기초 7강의 목차와 3~7강의 각 3단계, 대안 두 개, 다른 상황의 풀이, 독립 실습을 제공한다', async()=>{
  const a=await lab([],'study')
- const targets=['lesson','learn/review','learn/startup','inspection','reports','experiment','meeting']
+ const targets=['lesson','review','learn/startup','inspection','reports','experiment','meeting']
  assert.deepEqual(chapters.map(c=>c.id),['lesson','review','startup','inspection','reports','experiment','meeting'])
  const directory=a.view()
  assert.equal((directory.match(/class="cl-row"/g)||[]).length,7)
@@ -3241,6 +3241,12 @@ test('실무 기초 7강의 목차와 2~7강의 각 3단계, 대안 두 개, 다
    assert.equal((html.match(/<h1>/g)||[]).length,1)
    assert.equal((html.match(/aria-current="step"/g)||[]).length,1)
    assert.doesNotMatch(html,/undefined|NaN|<input|<textarea|data-do="(quick|answer|pick):/)
+  }
+  if(i===1){
+   assert.ok(first.includes(c.term)&&first.includes(c.start.more[1])&&first.includes(path+'/minutes'))
+   assert.match(example,/100건 × 5분.*500분.*70건 × 8분.*560분.*60분 더/s)
+   assert.ok(summary.includes(c.say)&&summary.includes('class="plain cl-practice" href="#'+targets[i]+'"'))
+   continue
   }
   if(i===0){
    assert.ok(first.includes(c.term)&&first.includes(c.start.more[1])&&first.includes(path+'/example'))
@@ -3309,9 +3315,9 @@ test('쿠키 계산부터 쇼핑몰까지 한 개당 남는 금액으로 계산�
  for(const n of [before,after,before-after])assert.ok(c.solution.includes((n/10000)+'만 원'))
 })
 
-test('2~7강은 추가 동작 없이 답과 판단 순서를 알려 준다',async()=>{
+test('3~7강은 추가 동작 없이 답과 판단 순서를 알려 준다',async()=>{
  const a=await lab([],'study')
- for(const c of chapters.slice(1)){
+ for(const c of chapters.slice(2)){
   const start=a.follow('study/'+c.id)
   assert.ok(start.includes('cf-starter')&&start.includes(c.forward)&&start.includes(c.start.reason))
   const example=a.follow('study/'+c.id+'/example')
@@ -3393,7 +3399,7 @@ test('수업에서 들어간 실습만 해당 수업 정리로 복귀하고 다�
   assert.ok(a.header().includes('href="#'+recap+'"'))
   a.follow('concepts');a.follow(route)
   assert.ok(a.header().includes('href="#'+recap+'"'))
-  assert.match(a.follow(recap),id==='lesson'?/가게 회의에서 이렇게 말해 보세요/:/같이 풀어 보면/)
+  assert.match(a.follow(recap),id==='lesson'?/가게 회의에서 이렇게 말해 보세요/:id==='review'?/팀에 이렇게 제안해 보세요/:/같이 풀어 보면/)
   a.follow('cases');a.follow(route)
   assert.doesNotMatch(a.header(),/← 수업 정리/)
   a.follow(recap);a.follow(id==='meeting'?'experiment':'meeting')
@@ -3610,4 +3616,136 @@ test('v6.0 · 허용된 두 질문과 세 가지 풀이 요청만 받아들인�
  for(const part of ['apply','practice','orders','__proto__','toString','recap'])for(const pick of ['0','1','2','show','',undefined,1]){
   assert.equal(couponAction(part,pick),['practice','apply'].includes(part)&&['0','1','show'].includes(pick))
  }
+})
+
+test('v6.1 · 1강 정리에서 2강을 답과 읽음 표시 없이 다 읽고 3강으로 이동한다',async()=>{
+ const a=await lab([],'study/lesson/recap')
+ const primary=html=>html.match(/class="btn cl-forward" href="#([^"]+)"/)?.[1]
+ const parts=['','minutes','mix','example','peak','practice','apply','recap']
+ let next=primary(a.view())
+ for(const [index,part] of parts.entries()){
+  assert.equal(next,'study/review'+(part?'/'+part:''))
+  let html=a.follow(next)
+  assert.equal((html.match(/<h1>/g)||[]).length,1)
+  assert.equal((html.match(/aria-current="step"/g)||[]).length,1)
+  assert.ok(html.includes('aria-current="step">'+(index+1)+' / 8'))
+  assert.equal((html.match(/<li>/g)||[]).length,8)
+  assert.doesNotMatch(html,/undefined|NaN|<input|<textarea|data-do="(quick|answer|pick|coupon):/)
+  if(part!=='recap')assert.doesNotMatch(html,/reading:review:/)
+  if(['practice','apply'].includes(part)){
+   assert.match(html,/선택 없이 풀이 보기/)
+   assert.equal(primary(html),undefined)
+   html=a.click('workload:'+part+':show')
+   assert.doesNotMatch(html,/aria-pressed="true"/)
+   assert.match(html,part==='practice'?/8건 × 7분 = 56분.*4분이 남아요/s:/둘 다 4시간/s)
+  }
+  assert.equal(a.store.size,0)
+  next=primary(html)
+ }
+ assert.match(a.view(),/100건에서 70건.*500분에서 560분.*시간대별.*500건에서 420건.*필요한 인원은 아직 알 수 없어요/s)
+ assert.equal(next,'study/startup')
+ assert.match(a.follow(next),/러닝 모임/)
+ assert.match(a.follow('study'),/0 \/ 7강 읽음/)
+ assert.equal(a.store.size,0)
+})
+
+test('v6.1 · 주소 변경과 환불의 처리 속도는 같고 구성만 달라져 주간 업무량이 역전된다',async()=>{
+ const a=await lab([],'study/review')
+ assert.match(a.view(),/1분씩 10개.*10분.*3분씩 6개.*18분.*8분 더/s)
+ for(const [part,total,refunds] of [['minutes',100,30],['mix',70,42]]){
+  const html=a.follow('study/review/'+part),size=total/10
+  const count=refunds/size,fast=10-count,mins=fast*2+count*12
+  assert.equal((html.match(/<i class="rv-refund">/g)||[]).length,count)
+  const strip=html.split('class="rv-tiles"')[1].split('</div>')[0]
+  assert.equal((strip.match(/<i><\/i>/g)||[]).length,fast)
+  for(const text of [fast+'건 × 2분',count+'건 × 12분',fast*2+'분 + '+count*12+'분','총 '+mins+'분','평균 '+mins/10+'분'])assert.ok(html.includes(text),text)
+  const week=a.follow('study/review/example')
+  const expected=(total-refunds)*2+refunds*12
+  assert.equal(expected,mins*size)
+  assert.ok(week.includes(total+'건 × '+mins/10+'분')&&week.includes(expected+'분'))
+ }
+ assert.match(a.view(),/30건 줄었는데 60분 더/)
+ assert.match(a.click('demonstrate:review'),/70건 × 7분.*490분.*10분 줄어요/s)
+ assert.match(a.follow('study/review/recap'),/500분에서 560분/)
+ assert.match(a.follow('study/review/example'),/70건 × 7분/)
+ assert.match(a.click('demonstrate:review'),/70건 × 8분.*560분/s)
+ assert.equal(a.store.size,0)
+})
+
+test('v6.1 · 몰린 시간에 남은 일과 개인별 대기를 구분하고 검수 시간의 두 풀이를 비교한다',async()=>{
+ const a=await lab([],'study/review/peak')
+ assert.match(a.view(),/12건.*96분.*9시 6건 · 10시 6건.*48분.*9시 9건 · 10시 3건.*72분.*12분어치.*10시 12분/s)
+ assert.equal(9*8-60,12)
+ const inputs=[
+  ['practice',/8분씩 걸리면 4분이 모자라요/,/맞아요.*여덟 번/,/8건 × 7분 = 56분.*60분 − 56분 = 4분/s],
+  ['apply',/맞아요.*옵션을 확인/,/남은 60개에 1분씩/,/80개 × 3분 = 240분.*60개 × 4분 = 240분/s]
+ ]
+ for(const [part,first,second,math] of inputs){
+  a.follow('study/review/'+part)
+  for(const [index,reason] of [first,second].entries()){
+   const html=a.click('workload:'+part+':'+index)
+   assert.match(html,reason)
+   assert.match(html,math)
+   assert.equal((html.match(/aria-pressed="true"/g)||[]).length,1)
+   assert.doesNotMatch(html,/틀렸|오답|정답률/)
+  }
+ }
+ assert.equal(a.store.size,0)
+})
+
+test('v6.1 · 1강과 2강의 같은 이름인 장도 예상과 읽음, 새로고침을 분리한다',async()=>{
+ const a=await lab([],'study/lesson/practice')
+ a.click('coupon:practice:0')
+ assert.match(a.follow('study/review/practice'),/선택 없이 풀이 보기/)
+ a.click('workload:practice:1')
+ assert.match(a.follow('study/lesson/practice'),/지난주에는 한 건에 2,000원 더/)
+ assert.match(a.follow('study/review/practice'),/여덟 번 모이니/)
+ assert.equal(a.store.size,0)
+ a.follow('study/review/recap')
+ a.click('reading:review:on')
+ assert.deepEqual([...a.store],[['working-lab:reading:1:review','1']])
+ const b=await lab([...a.store],'study/review/practice')
+ assert.match(b.view(),/선택 없이 풀이 보기/)
+ assert.match(b.follow('study/lesson/practice'),/선택 없이 풀이 보기/)
+ assert.match(b.follow('study'),/1 \/ 7강 읽음/)
+ b.follow('study/review/recap')
+ b.click('reading:review:off')
+ assert.equal(b.store.size,0)
+})
+
+test('v6.1 · 2강 도중 홈, 목차, 직접 실습과 사전을 거쳐서도 읽던 장으로 돌아온다',async()=>{
+ const a=await lab([],'learn/review')
+ assert.match(a.view(),/href="#study\/review">처음이라면 컵과 냄비/)
+ for(const part of ['','/minutes','/mix','/example','/peak','/practice','/apply']){
+  const path='study/review'+part,first=a.follow(path)
+  assert.match(first,/class="plain cc-direct" href="#review"/)
+  const resume=part?'2강 이어 읽기':'이어서 공부하기'
+  assert.ok(a.follow('home').includes('href="#'+path+'">'+resume))
+  assert.ok(a.follow('study').includes('href="#'+path+'">2강 · 고객 문의 이어 읽기'))
+  a.follow(path)
+  a.follow('review')
+  assert.ok(a.header().includes('href="#'+path+'">← 수업으로'))
+  a.follow('concepts')
+  a.follow('review')
+  assert.ok(a.header().includes('href="#'+path+'">← 수업으로'))
+  assert.ok(a.follow(path).includes('2강 · 고객 문의'))
+ }
+ assert.equal(a.store.size,0)
+ // Reserved path components are rejected by localRoute before the course router runs.
+ assert.match(a.follow('study/review/constructor'),/class="shell dashboard"/)
+ for(const path of ['study/review/orders','study/startup/peak','study/lesson/mix','study/review/peak/3'])assert.match(a.follow(path),/class="cl-index"/)
+})
+
+test('v6.1 · 현재 강과 장의 예상만 허용하고 다른 강의 요청은 무시한다',async()=>{
+ const {guideChoice,locationInCourse}=await import('../dist/course.mjs')
+ for(const [id,action] of [['lesson','coupon'],['review','workload']]){
+  for(const part of ['apply','practice']){
+   const at=locationInCourse('study/'+id+'/'+part)
+   for(const pick of ['0','1','show'])assert.equal(guideChoice(at,action,part,pick),true)
+   for(const pick of ['2',undefined,'toString',0])assert.equal(guideChoice(at,action,part,pick),false)
+   assert.equal(guideChoice(at,action==='coupon'?'workload':'coupon',part,'show'),false)
+   assert.equal(guideChoice(at,action,part==='apply'?'practice':'apply','0'),false)
+  }
+ }
+ assert.equal(guideChoice(null,'workload','apply','show'),false)
 })

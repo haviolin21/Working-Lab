@@ -4,7 +4,15 @@
 
 [Working Lab](https://working-lab.yuntaek-ha.workers.dev/) · [실무 기초 수업 7강](https://working-lab.yuntaek-ha.workers.dev/#study) · [쿠폰 1분 체험](https://working-lab.yuntaek-ha.workers.dev/#try) · [학습 로드맵](https://working-lab.yuntaek-ha.workers.dev/#roadmap)
 
-현재 공개 버전은 **v6.0**입니다.
+현재 공개 버전은 **v6.1**입니다.
+
+## v6.1 · 고객 문의가 줄면 일도 줄까요?
+
+[2강 고객 문의](https://working-lab.yuntaek-ha.workers.dev/#study/review)에서는 컵 열 개와 냄비 여섯 개를 씻는 시간부터 비교합니다. 주소 변경은 2분, 환불 확인은 12분으로 두고 문의의 구성이 바뀌면 [한 건에 평균 5분](https://working-lab.yuntaek-ha.workers.dev/#study/review/minutes)이 [8분으로 늘어나는 과정](https://working-lab.yuntaek-ha.workers.dev/#study/review/mix)을 그림으로 보여 줍니다.
+
+- [일주일 비교](https://working-lab.yuntaek-ha.workers.dev/#study/review/example)에서 문의가 100건에서 70건으로 줄어도 일하는 시간이 한 시간 늘어난 이유를 살펴봅니다. 한 건에 1분씩 아낀다면 결론이 어떻게 달라지는지도 확인할 수 있습니다.
+- [근무표 살펴보기](https://working-lab.yuntaek-ha.workers.dev/#study/review/peak)에서는 같은 12건이라도 시간대에 따라 일이 밀리는 상황을 비교합니다. 남은 일의 양과 고객 한 명의 대기 시간을 구분합니다.
+- 1강과 2강은 각각 8장입니다. 6장과 7장에서는 ‘선택 없이 풀이 보기’로도 끝까지 읽을 수 있습니다. 수업에서 예상한 답은 실습에 기록되지 않습니다. 직접 읽음 표시를 누르면 이 브라우저에 저장됩니다.
 
 ## v6.0 · 처음 배우는 쇼핑몰 쿠폰 수업
 

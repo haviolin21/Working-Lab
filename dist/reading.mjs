@@ -1,4 +1,4 @@
-import {chapters} from './course-content.mjs?v=6.0'
+import {chapters} from './course-content.mjs?v=6.1'
 
 // Independent, explicit checkmarks. A page visit never sets one.
 const slots=new Map(chapters.map(c=>[c.id,'working-lab:reading:1:'+c.id]))

@@ -1,7 +1,8 @@
+import {extra,note,question,pair,ledger,guideAction} from './lesson-reader.mjs?v=6.1'
 // All examples use the same unit economics as the practice. The two rehearsal
 // choices live in ui.views for this tab only and never enter an exercise record.
 import {calc,data,fmt} from './case.mjs'
-import {exampleFigure} from './course-figures.mjs?v=6.0'
+import {exampleFigure} from './course-figures.mjs?v=6.1'
 
 export const couponPages=[
  ['','가게 첫날','쿠키 한 개에 남는 돈','할인한 날과 비교하기'],
@@ -13,7 +14,6 @@ export const couponPages=[
  ['apply','다른 상황에 적용하기','레모네이드 가게','오늘 배운 내용 정리하기'],
  ['recap','한 문장으로 정리','회의에서 말해 보기','다음 수업 · 고객 문의']
 ]
-const route=i=>'study/lesson'+(i?'/'+couponPages[i][0]:'')
 const {baseline,event,trial,unit}=data
 const base=calc(baseline.coupon,baseline.orders)
 const sale=calc(event.coupon,event.orders)
@@ -21,10 +21,6 @@ const small=calc(trial.coupon,event.orders)
 const fewer=calc(trial.coupon,trial.orders)
 const busy=calc(event.coupon,800)
 const won=n=>n&&n%10000===0?fmt(n/10000)+'만 원':fmt(n)+'원'
-const extra=(label,text)=>`<details class="cc-extra"><summary>${label}</summary><p>${text}</p></details>`
-const note=(title,text)=>`<aside class="cc-note"><h2>${title}</h2><p>${text}</p></aside>`
-const question=(title,story)=>`<h1>${title}</h1><p class="cc-story">${story}</p>`
-const arrow='<span aria-hidden="true">→</span>'
 const biscuit=`<svg class="cc-biscuit" viewBox="0 0 110 110" aria-hidden="true">
  <ellipse cx="55" cy="95" rx="39" ry="7" fill="#ac671f" opacity=".13"/>
  <path d="M57 8C36 4 11 21 9 50c-3 32 20 51 44 51 23 0 45-15 47-41-12 1-19-5-20-15-11 0-18-6-17-16-9-5-10-13-6-21Z" fill="#b96628"/>
@@ -33,12 +29,6 @@ const biscuit=`<svg class="cc-biscuit" viewBox="0 0 110 110" aria-hidden="true">
  <g fill="#6f3a29"><path d="m34 29 9-3 5 9-10 4Z"/><path d="m56 49 9-5 6 9-7 5-9-2Z"/><path d="m29 63 8-4 7 8-4 7-10-1Z"/><path d="m64 76 5-9 8 2 1 6-8 4Z"/><circle cx="23" cy="48" r="4"/></g>
  <g fill="#d48b36"><circle cx="52" cy="76" r="3"/><circle cx="46" cy="51" r="3"/><circle cx="83" cy="57" r="3"/><circle cx="27" cy="38" r="2"/><circle cx="88" cy="22" r="4"/><circle cx="77" cy="11" r="2.5"/></g></svg>`
 
-function pair(label,a,b){
- return `<figure class="cc-pair"><figcaption>${label}</figcaption><div>${[a,b].map(([tag,math,value])=>`<div><small>${tag}</small><span>${math}</span><strong>${value}</strong></div>`).join('')}</div></figure>`
-}
-function ledger(label,rows,foot=''){
- return `<figure class="cc-ledger"><figcaption>${label}</figcaption>${rows.map(([name,equation,total])=>`<div class="cc-line"><div><b>${name}</b><span>${equation}</span></div><strong>${total}</strong></div>`).join('')}${foot?'<p>'+foot+'</p>':''}</figure>`
-}
 function dayOne(c){
  return question(c.start.title,'쿠키 가게에서 일하는 첫날이에요. 첫 손님이 쿠키 한 개를 사고 1,000원을 냈어요. 여기서 재료비와 포장비를 빼 볼게요.')+
  `<figure class="cc-ticket"><figcaption>첫 주문 영수증</figcaption><div>${biscuit}<dl>
@@ -79,6 +69,7 @@ function compare(){
 
 const exercises={
  practice:{
+  detail:()=>extra('왜 750건이면 같아지나요?','지난주에 남은 300만 원을 한 건에 남는 4,000원으로 나누면 750건이에요. 여기서 한 건 더 팔면 4,000원이 더 남아요.'),
   title:'주문이 800건까지 늘어난다면요?',story:'원래의 2,000원 쿠폰으로 돌아갈게요. 한 건에 4,000원이 남고, 주문 수만 600건에서 800건으로 늘어난다고 가정해요.',
   visual:()=>pair('한 주 동안 남는 돈을 비교해요',['지난주 · 쿠폰 없음',won(base.unit)+' × 500건',won(base.total)],['가정 · 2,000원 쿠폰',won(busy.unit)+' × 800건','얼마일까요?']),
   prompt:'어느 쪽에 돈이 더 남을까요?',options:['지난주 500건','쿠폰을 쓴 800건'],
@@ -95,50 +86,15 @@ const exercises={
   answer:()=>'어제 400원 더 남았어요. 오늘은 13잔을 팔아야 10,400원이 돼서 어제보다 더 남아요.'
  }
 }
-export function couponAction(part,choice){
- return Object.hasOwn(exercises,part)&&['0','1','show'].includes(choice)
-}
-function exercise(part,ui){
- const task=exercises[part],selected=ui.views.get('coupon-'+part)
- const shown=couponAction(part,selected)
- const choice=(k,label,cls)=>ui.act('coupon:'+part+':'+k,label,cls,'aria-controls="cc-answer"'+(k==='show'?'':' aria-pressed="'+(selected===k)+'"'))
- return question(task.title,task.story)+task.visual()+
- `<section class="cc-check"><h2>${task.prompt}</h2>
- <small>편하게 예상해 보세요. 바로 풀이를 봐도 돼요.</small>
- <div>${task.options.map((option,i)=>choice(String(i),option,'cc-choice')).join('')}</div>
- <div id="cc-answer" tabindex="-1" role="status" aria-live="polite" aria-atomic="true">${shown?`<p>${task.feedback[selected==='show'?2:Number(selected)]}</p><strong>${task.calc()}</strong><p>${task.answer()}</p>`:''}</div>
- ${shown&&part==='practice'?extra('왜 750건이면 같아지나요?','지난주에 남은 300만 원을 한 건에 남는 4,000원으로 나누면 750건이에요. 여기서 한 건 더 팔면 4,000원이 더 남아요.'):''}
- ${shown?'':choice('show','선택 없이 풀이 보기','btn cc-show')}</section>`
-}
-function recap(c,ui){
- const done=ui.read.has('lesson')
+function recap(c){
  return question('더 팔았을 때 꼭 확인할 한 가지','선물 상자를 100개 더 팔았는데 남은 돈은 300만 원에서 240만 원으로 줄었어요. 왜 그랬는지 한 문장으로 떠올려 보세요.')+
  note('한 개에 남는 돈 × 팔린 수량','판매 금액에서 한 개를 팔 때마다 드는 비용을 빼고 남은 돈을 ‘기여이익’이라고 해요. 여기에서 월세 같은 고정비도 내야 해요.')+
  `<section class="cc-quote"><h2>가게 회의에서 이렇게 말해 보세요</h2>
- <blockquote>“한 건에 남는 돈이 6,000원에서 4,000원으로 줄었습니다. ${c.say}”</blockquote></section>
- <div class="cl-marking">${ui.act('reading:lesson:'+(done?'off':'on'),done?ui.icon('tick',18)+'읽음 표시 해제':'이 수업을 다 읽었어요','cl-mark','aria-pressed="'+done+'"')}
- <small role="status">${done?'이 브라우저에 읽음으로 저장했어요.':'읽음 표시는 선택이에요. 이 수업에서 고른 답은 저장하지 않아요.'}</small></div>`
+ <blockquote>“한 건에 남는 돈이 6,000원에서 4,000원으로 줄었습니다. ${c.say}”</blockquote></section>`
 }
 
-export function couponClass(at,ui,model){
- const {chapter:c,step:n}=at,{link}=ui
- const [part,label,,forward]=couponPages[n]
- const item=model.items.find(x=>x.key==='lesson')
- const dest=item?.active||item?.done?item.destination:'lesson'
- const go=item?.active?'하던 실습 이어가기':item?.done?'내 실습 결과 보기':'바로 실습하기'
- const end=n===couponPages.length-1
- const content=[()=>dayOne(c),()=>dayTwo(c,ui),orders,balance,compare,()=>exercise(part,ui),()=>exercise(part,ui),()=>recap(c,ui)][n]()
- const showNext=!Object.hasOwn(exercises,part)||couponAction(part,ui.views.get('coupon-'+part))
- return `<div class="cc-reader">
- <div class="cc-tools">${link('study','수업 목차','plain')}<span>1강 · 쇼핑몰 쿠폰</span>${!end?link(dest,go,'plain cc-direct'):''}</div>
- <article class="cc-sheet">
- <div class="cc-route"><span aria-current="step">${n+1} / ${couponPages.length}　${label}</span>
- <details class="cc-menu"><summary>순서 보기</summary><ol>${couponPages.map((row,i)=>`<li>${link(route(i),(i+1)+'. '+row[2],i===n?'cc-current':'')}</li>`).join('')}</ol></details></div>
- <div class="cc-track" aria-hidden="true">${couponPages.map((_,i)=>'<i'+(i<=n?' class="cc-past"':'')+'></i>').join('')}</div>
- ${content}
- <div class="cc-actions">
- ${showNext?link(end?'study/review':route(n+1),forward+' '+arrow,'btn cl-forward'):''}
- ${end?link(dest,item?.active||item?.done?go:'쇼핑몰 쿠폰 실습해 보기','plain cl-practice'):''}
- ${n?link(route(n-1),'← 이전 내용','plain cc-prev'):''}
- </div></article></div>`
+export const couponGuide={
+ action:'coupon',pages:couponPages,exercises,
+ scenes:{'':dayOne,example:dayTwo,orders,balance,compare,recap}
 }
+export const couponAction=(part,choice)=>guideAction(couponGuide,part,choice)
